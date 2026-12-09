@@ -39,7 +39,8 @@ import { isTerminalTab, terminalIdOf, terminalService, terminalTabPath } from ".
 import { showDialog, showPrompt, showAbout } from "./lib/dialog";
 import { COMPAT_GRADES, compatGrade } from "./lib/compat";
 import { hideSplash } from "./lib/splash";
-import { notify, toast } from "./lib/toast";
+import { notificationCommands, notify, setNotificationLinkHandler, toast } from "./lib/toast";
+import { Notifications } from "./components/NotificationCenter";
 import { extensionService, useExtensions } from "./lib/extensions";
 import { treeService, useTreeViews } from "./lib/trees";
 import { setTooltipCommandHandler } from "./lib/tooltip";
@@ -3346,6 +3347,7 @@ export function App() {
         run: () => (window.__lumen?.frameless ? window.__lumen.window.close() : void api().request.windowClose({})),
       },
       { id: "workbench.action.quit", title: "Quit", category: "File", run: () => api().request.quitApp({}) },
+      ...notificationCommands,
     ];
     return new Map(list.map((command) => [command.id, command]));
   }, [focusGroup, updateGrid, setTabs, editorRef]);
@@ -3894,6 +3896,7 @@ export function App() {
     webviewService.setCommandHandler(runLinkCommand);
     treeService.setCommandHandler(runLinkCommand);
     setTooltipCommandHandler(runLinkCommand);
+    setNotificationLinkHandler(runLinkCommand);
     // TreeView.reveal shows the view.
     const unsubscribeTreeReveal = treeService.onReveal((viewId) => act.current.revealView(viewId));
     let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -5955,6 +5958,7 @@ export function App() {
           onExtensionItem={(item: HostStatusBarItem) => item.command && runCommand(item.command.command, false, item.command.arguments?.[0])}
         />
       )}
+      <Notifications />
 
       <QuickInput
         request={quick}

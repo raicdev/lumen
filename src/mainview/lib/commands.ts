@@ -132,6 +132,7 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   { key: "Ctrl+K Ctrl+S", command: "workbench.action.openGlobalKeybindings" },
   { key: "Ctrl+K Ctrl+T", command: "workbench.action.selectTheme" },
   { key: "Ctrl+K Z", command: "workbench.action.toggleZenMode" },
+  { key: "Ctrl+K Ctrl+Shift+N", command: "notifications.toggleList" },
   { key: "Ctrl+K M", command: "workbench.action.editor.changeLanguageMode" },
   { key: "Alt+Left", command: "workbench.action.navigateBack" },
   { key: "Alt+Right", command: "workbench.action.navigateForward" },

@@ -1,0 +1,191 @@
+/* ── Notification toasts, notification center and the status bar bell
+   (components/NotificationCenter.tsx). The toast body itself is in
+   extensions.css (.toast.notification, .notification-*). Theme keys
+   without a Lumen default (notificationToast.border, notificationCenter.border,
+   notificationCenterHeader.*, notificationLink.foreground, notifications*Icon)
+   apply when a theme sets them. ── */
+
+.notification-toasts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.toast.notification {
+  border-color: var(--vscode-notificationToast-border, var(--border));
+}
+
+.toast.notification:focus {
+  outline: none;
+}
+
+.toast.notification:focus-visible,
+.notification-item:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* Screen reader announcements of new toasts. */
+.notification-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+svg.notification-icon {
+  display: block;
+  margin-top: 1px;
+}
+
+.notification-icon.info {
+  color: var(--vscode-notificationsInfoIcon-foreground, var(--info));
+}
+
+.notification-icon.warning {
+  color: var(--vscode-notificationsWarningIcon-foreground, var(--warning));
+}
+
+.notification-icon.error {
+  color: var(--vscode-notificationsErrorIcon-foreground, var(--danger));
+}
+
+.notification-icon.progress {
+  color: var(--text-muted);
+}
+
+.notification-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.notification-link {
+  color: var(--vscode-notificationLink-foreground, var(--vscode-textLink-foreground));
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.notification-link:hover {
+  text-decoration: underline;
+}
+
+.notification-time {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── the center ── */
+
+.notifications-center {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--statusbar-h) + 8px);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  width: 450px;
+  max-width: calc(100vw - 24px);
+  max-height: min(60vh, 560px);
+  overflow: hidden;
+  border: 1px solid var(--vscode-notificationCenter-border, var(--border));
+  border-radius: 4px;
+  background: var(--vscode-notifications-background);
+  color: var(--vscode-notifications-foreground);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+}
+
+.notifications-center:focus {
+  outline: none;
+}
+
+.notifications-center-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 12px;
+  background: var(--vscode-notificationCenterHeader-background, transparent);
+  color: var(--vscode-notificationCenterHeader-foreground, inherit);
+}
+
+.notifications-center-header:not(:last-child) {
+  border-bottom: 1px solid var(--vscode-notifications-border);
+}
+
+.notifications-center-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.notifications-center-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.notifications-center-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+}
+
+.notifications-center-btn:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.notifications-center-btn.checked {
+  border-color: var(--vscode-inputOption-activeBorder);
+  background: var(--vscode-inputOption-activeBackground);
+}
+
+.notifications-center-btn:disabled {
+  opacity: 0.4;
+}
+
+.notifications-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.notification-item + .notification-item {
+  border-top: 1px solid var(--vscode-notifications-border);
+}
+
+/* ── the bell ── */
+
+.status-bar .status-notifications {
+  position: relative;
+}
+
+/* Do Not Disturb with unread notifications (the bell-slash icon has no dot of its own). */
+.status-notifications.unread::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}

@@ -7,6 +7,7 @@ import { showContextMenu } from "../lib/context-menu";
 import { useExtensions } from "../lib/extensions";
 import { contributedMenuItems } from "../features/menus-walkthroughs/menus";
 import { t } from "../lib/i18n";
+import { NotificationsBell } from "./NotificationCenter";
 
 /**
  * The remote indicator (VS Code's "><" button at the far left): shown while
@@ -208,6 +209,7 @@ export function StatusBar(props: Props) {
         >
           {t("Terminal")}
         </button>
+        <NotificationsBell />
       </div>
     </footer>
   );

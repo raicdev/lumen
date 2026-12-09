@@ -359,4 +359,13 @@ export const commands: Record<string, string> = {
   "Delete Branch...": "ブランチの削除...",
   "View File History": "ファイルの履歴を表示",
   "Toggle Git Blame Editor Decoration": "Git Blame のエディター装飾の切り替え",
+
+  // Notifications
+  Notifications: "通知",
+  "Show Notifications": "通知を表示",
+  "Hide Notifications": "通知を非表示にする",
+  "Toggle Notifications": "通知の切り替え",
+  "Clear All Notifications": "通知をすべてクリア",
+  "Toggle Do Not Disturb Mode": "応答不可モードの切り替え",
+  "Hide Notification Toasts": "通知トーストを非表示にする",
 };

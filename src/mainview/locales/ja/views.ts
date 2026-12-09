@@ -210,4 +210,15 @@ export const views: Record<string, string> = {
   "Load More Commits": "さらにコミットを読み込む",
   "Not Committed Yet": "まだコミットされていません",
   "{0}, {1}": "{0}、{1}",
+
+  // Notification center and the status bar bell
+  "Clear Notification": "通知をクリア",
+  "Source: {0}": "ソース: {0}",
+  "Notification Toasts": "通知トースト",
+  "No New Notifications": "新しい通知はありません",
+  "No Notifications": "通知はありません",
+  "1 New Notification": "1 件の新しい通知",
+  "{0} New Notifications": "{0} 件の新しい通知",
+  "Do Not Disturb": "応答不可モード",
+  "Do Not Disturb: {0} New Notifications": "応答不可モード: {0} 件の新しい通知",
 };

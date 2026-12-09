@@ -50,6 +50,8 @@
 
 @import "./xterm.css";
 @import "./extensions.css";
+/* After extensions.css: refines its notification toasts. */
+@import "./styles/workbench/notifications.css";
 
 /* One stylesheet per feature area (features/feature-<area>.css). */
 @import "./features/feature-tasks.css";

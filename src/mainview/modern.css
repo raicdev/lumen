@@ -857,6 +857,25 @@ kbd {
   box-shadow: var(--shadow);
 }
 
+.toast.notification {
+  border-color: var(--vscode-notificationToast-border, var(--card-border));
+}
+
+.notifications-center {
+  bottom: calc(var(--statusbar-h) + 6px);
+  border-radius: 10px;
+  border-color: var(--vscode-notificationCenter-border, var(--card-border));
+  box-shadow: var(--shadow-lg);
+}
+
+.notifications-center-btn {
+  border-radius: 6px;
+}
+
+.notification-item + .notification-item {
+  border-top-color: var(--hairline);
+}
+
 .settings-editor {
   border-radius: 14px;
   border-color: var(--card-border);
