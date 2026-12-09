@@ -326,7 +326,8 @@ export type LumenRPC = {
       };
       /** Bytes of a file (images and other binary content), at most 4 MB per call. */
       readFileChunk: {
-        params: { path: string; offset?: number; length?: number };
+        /** `opened`: the user opened this file (image editor); others (a Markdown file's images) never read network paths. */
+        params: { path: string; offset?: number; length?: number; opened?: boolean };
         response: FileChunk | { error: string };
       };
       writeFile: {

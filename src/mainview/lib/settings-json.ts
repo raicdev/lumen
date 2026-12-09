@@ -67,7 +67,7 @@ export function languageSectionIds(key: string): string[] | null {
 function parseText(text: string): { value: unknown } | { error: string } {
   if (!text.trim()) return { value: undefined };
   try {
-    return { value: parseJsonc(text) };
+    return { value: parseJsonc(text.replace(/^\uFEFF/, "")) };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }
@@ -171,6 +171,11 @@ export function settingsJsonSchema(
     if (entry?.options) property.enum = [...entry.options];
     if (entry?.min !== undefined) property.minimum = entry.min;
     if (entry?.max !== undefined) property.maximum = entry.max;
+    // VS Code's spelling (true / false) is read too (normalizeValue).
+    if (key === "editor.guides.bracketPairs") {
+      delete property.type;
+      property.enum = [true, false, ...(entry?.options ?? [])];
+    }
     builtIn[key] = property;
   }
   return {
@@ -261,12 +266,15 @@ function keyName(token: string): string | null {
   if (code) {
     const letter = /^key([a-z])$/.exec(code);
     if (letter) return letter[1].toUpperCase();
+    if (code === "numpad0") return "NumPad0";
     const digit = /^(?:digit|numpad)(\d)$/.exec(code);
     if (digit) return digit[1];
     return CODE_KEYS[code] ?? keyName(code);
   }
   if (/^[a-z]$/.test(token)) return token.toUpperCase();
   if (/^\d$/.test(token)) return token;
+  // Numpad 0 is its own key (keyFromEvent); the other numpad digits are the digits.
+  if (token === "numpad0") return "NumPad0";
   const numpad = /^numpad(\d)$/.exec(token);
   if (numpad) return numpad[1];
   const fn = /^f(\d{1,2})$/.exec(token);

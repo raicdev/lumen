@@ -10,6 +10,7 @@ import {
   importVsCodeSettings,
   isValidBuiltInValue,
   mergeSettingsModels,
+  keybindingForJson,
   normalizeKeybinding,
   parseKeybindingsJson,
   parseSettingsJson,
@@ -405,4 +406,10 @@ test("editor.guides.bracketPairs: VS Code's booleans are read as Lumen's strings
   const imported = importVsCodeSettings('{ "editor.guides.bracketPairs": true }', REGISTRY, { platform: "win32", extensionKeys: new Set() });
   assert.ok(imported.ok);
   assert.equal(imported.model.user["editor.guides.bracketPairs"], "true");
+});
+
+test("keybindings.json: numpad 0 is its own key, as keyFromEvent reports it", () => {
+  assert.equal(normalizeKeybinding("ctrl+numpad0"), "Ctrl+NumPad0");
+  assert.equal(normalizeKeybinding("ctrl+numpad5"), "Ctrl+5");
+  assert.equal(normalizeKeybinding(keybindingForJson("Ctrl+NumPad0")), "Ctrl+NumPad0");
 });

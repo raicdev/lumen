@@ -181,7 +181,8 @@ export function changeTouchesMarkers(before: Text, after: Text, changes: ChangeS
 
 /** Whether a file's text still has conflict markers (what VS Code's git checks before staging). */
 export function hasConflictMarkers(text: string): boolean {
-  return /^(<{7}|={7}|>{7})/m.test(text);
+  // Whole conflicts only: a ======= line alone is a heading underline in RST / setext Markdown.
+  return parseMergeConflicts(text).length > 0;
 }
 
 /** The conflict a position is in (from its `<<<<<<<` line to the end of its `>>>>>>>` line). */

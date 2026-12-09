@@ -72,10 +72,12 @@ async function load(path: string | null, options: { only?: string; more?: boolea
   if (!api) return;
   const token = options.only || options.more ? loadToken : ++loadToken;
   let sources: TimelineSourceWire[];
+  let hostFailed = false;
   try {
     sources = await api.requestHost<TimelineSourceWire[]>("sources", [path]);
   } catch {
     sources = [];
+    hostFailed = true;
   }
   sources = [...sources.filter((source) => !windowSources.has(source.id)), ...windowSourcesFor(path)];
   if (token !== loadToken) return;
@@ -83,7 +85,9 @@ async function load(path: string | null, options: { only?: string; more?: boolea
     const next: Record<string, SourceState> = state.path === path ? { ...state.sources } : {};
     for (const source of sources)
       next[source.id] = { ...(next[source.id] ?? { items: [] }), label: source.label, loading: !options.only || options.only === source.id };
-    for (const id of Object.keys(next)) if (!sources.some((source) => source.id === id)) delete next[id];
+    // A host that did not answer (restarting) keeps its sources: refreshing one window source must not drop Git History.
+    for (const id of Object.keys(next))
+      if (!sources.some((source) => source.id === id) && !(hostFailed && options.only && !windowSources.has(id))) delete next[id];
     return { ...state, path, sources: next };
   });
   await Promise.all(

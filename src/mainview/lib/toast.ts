@@ -24,8 +24,14 @@ export function toast(message: string, kind: "info" | "success" | "error" = "inf
  * closed (one without actions: when its toast goes). The actions stay
  * clickable in the notification center after the toast times out.
  */
-export function notify(kind: "info" | "warning" | "error", message: string, actions: string[] = [], source?: string): Promise<number | null> {
-  return notifications.add({ severity: kind, message, actions, source }).result;
+export function notify(
+  kind: "info" | "warning" | "error",
+  message: string,
+  actions: string[] = [],
+  source?: string,
+  options: { sticky?: boolean } = {},
+): Promise<number | null> {
+  return notifications.add({ severity: kind, message, actions, source, timeout: options.sticky ? 0 : undefined }).result;
 }
 
 /** Notification-style progress (window.withProgress, location Notification). */

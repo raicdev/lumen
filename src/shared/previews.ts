@@ -100,9 +100,9 @@ function decode(value: string): string {
   }
 }
 
-/** Collapse `.` and `..` segments; keeps the root (`C:`, `/`) and the separator of `like`. */
+/** Collapse `.` and `..` segments; keeps the root (`C:`, `/`, `\\server`) and the separator of `like`. */
 function normalizePath(path: string, separator: string): string {
-  const unc = /^[\\/]{2}[^\\/]/.test(path);
+  const unc = /^[\\/]{2}/.test(path);
   const absolutePosix = !unc && path.startsWith("/") && !DRIVE.test(path.slice(1));
   const parts = path.split(/[\\/]+/);
   const out: string[] = [];
@@ -129,34 +129,73 @@ function folderOf(path: string): string {
 }
 
 /**
+ * UNC paths (`\\server\share`, `//server/share`) and Win32 device / NT paths
+ * (`\\?\`, `\\.\`, `\??\`). A preview never reads or opens them: Windows would
+ * connect to the server (SMB, WebDAV) and send the user's NTLM credentials,
+ * and an unreachable host blocks the read for half a minute.
+ */
+export function isUncOrDevicePath(path: string): boolean {
+  return /^[\\/]{2}/.test(path) || /^[\\/]\?\?[\\/]/.test(path);
+}
+
+/** `C:\…` or `/…`, not on a share. */
+const isLocalAbsolute = (path: string) => (/^[a-z]:([\\/]|$)/i.test(path) || path.startsWith("/")) && !isUncOrDevicePath(path);
+
+/** Paths compare case-insensitively with either separator on Windows (drive letters or backslashes). */
+function pathKey(path: string): string {
+  return /^[a-z]:/i.test(path) || path.includes("\\") ? path.replace(/\//g, "\\").toLowerCase() : path;
+}
+
+/** Whether `path` is `root` or inside it (both absolute). */
+export function isPathInside(path: string, root: string): boolean {
+  if (!root || !path) return false;
+  const separator = root.includes("\\") || /^[a-z]:/i.test(root) ? "\\" : "/";
+  const base = pathKey(normalizePath(root, separator));
+  const target = pathKey(normalizePath(path, separator));
+  return target === base || target.startsWith(base.endsWith(separator) ? base : base + separator);
+}
+
+/**
  * The local file a link or image of a Markdown file names: relative to the
  * file's folder, `/…` relative to the workspace folder (when there is one),
- * absolute paths and `file:` URLs as they are. Null for other URL schemes.
+ * absolute paths and `file:` URLs as they are. Null for other URL schemes,
+ * `file:` URLs of another host, and UNC or device paths.
  */
 export function resolveLocalPath(target: string, documentPath: string, workspaceRoot?: string | null): string | null {
-  const separator = documentPath.includes("\\") ? "\\" : "/";
+  // The document's separator (an untitled document has none: the workspace's).
+  const separator = (/[\\/]/.test(documentPath) ? documentPath : (workspaceRoot ?? "")).includes("\\") ? "\\" : "/";
   let reference = target.trim();
   if (!reference) return null;
+  let resolved: string;
   if (/^file:/i.test(reference)) {
-    let pathname: string;
+    let url: URL;
     try {
-      pathname = decode(new URL(reference).pathname);
+      url = new URL(reference);
     } catch {
       return null;
     }
+    // `file://server/share/x.png` is a file on another machine.
+    if (url.hostname && url.hostname.toLowerCase() !== "localhost") return null;
+    let pathname = decode(url.pathname);
+    if (isUncOrDevicePath(pathname)) return null;
     if (/^\/[a-z]:/i.test(pathname)) pathname = pathname.slice(1);
-    return normalizePath(pathname, separator);
+    resolved = normalizePath(pathname, separator);
+  } else {
+    if (SCHEME.test(reference) && !DRIVE.test(reference)) return null;
+    reference = decode(reference);
+    if (isUncOrDevicePath(reference)) return null;
+    if (DRIVE.test(reference)) resolved = normalizePath(reference, separator);
+    else if (reference.startsWith("/") || reference.startsWith("\\")) {
+      if (workspaceRoot) resolved = normalizePath(`${workspaceRoot}${separator}${reference.slice(1)}`, separator);
+      else {
+        // No folder: an absolute POSIX path, or the root of the document's drive.
+        const drive = /^[a-z]:/i.exec(documentPath)?.[0];
+        resolved = normalizePath(drive ? `${drive}${reference}` : reference, separator);
+      }
+    } else resolved = normalizePath(`${folderOf(documentPath)}${separator}${reference}`, separator);
   }
-  if (SCHEME.test(reference) && !DRIVE.test(reference)) return null;
-  reference = decode(reference);
-  if (DRIVE.test(reference) || reference.startsWith("\\\\")) return normalizePath(reference, separator);
-  if (reference.startsWith("/") || reference.startsWith("\\")) {
-    if (workspaceRoot) return normalizePath(`${workspaceRoot}${separator}${reference.slice(1)}`, separator);
-    // No folder: an absolute POSIX path, or the root of the document's drive.
-    const drive = /^[a-z]:/i.exec(documentPath)?.[0];
-    return normalizePath(drive ? `${drive}${reference}` : reference, separator);
-  }
-  return normalizePath(`${folderOf(documentPath)}${separator}${reference}`, separator);
+  // A document on a share (or a workspace there) resolves to UNC paths as well.
+  return isUncOrDevicePath(resolved) ? null : resolved;
 }
 
 export type LinkTarget =
@@ -175,6 +214,8 @@ export function classifyLink(href: string, documentPath: string, workspaceRoot?:
   if (!target) return { kind: "none" };
   if (target.startsWith("#")) return { kind: "anchor", id: decode(target.slice(1)) };
   if (/^(https?:\/\/|mailto:)/i.test(target)) return { kind: "external", url: target };
+  // Before `?` cuts it short: `\??\UNC\server\share`.
+  if (isUncOrDevicePath(decode(target))) return { kind: "none" };
   const { path, fragment } = splitTarget(target);
   if (!path && fragment) return { kind: "anchor", id: decode(fragment) };
   const local = resolveLocalPath(path, documentPath, workspaceRoot);
@@ -188,14 +229,22 @@ export type ImageSource =
   | { kind: "file"; path: string }
   | { kind: "none" };
 
-/** Where an image of a Markdown preview comes from (plain http is not loaded, like VS Code's strict preview security). */
+/**
+ * Where an image of a Markdown preview comes from (plain http is not loaded,
+ * like VS Code's strict preview security). Local images only from the
+ * workspace folder or the document's own folder tree (VS Code's
+ * localResourceRoots): `../../..` out of them, other drives, shares, nothing.
+ */
 export function classifyImage(src: string, documentPath: string, workspaceRoot?: string | null): ImageSource {
   const target = src.trim();
   if (!target) return { kind: "none" };
   if (/^https:\/\//i.test(target)) return { kind: "url", url: target };
   if (/^data:image\/[a-z0-9.+-]+(;[a-z0-9=.+-]+)*;base64,/i.test(target)) return { kind: "url", url: target };
+  if (isUncOrDevicePath(decode(target))) return { kind: "none" };
   const local = resolveLocalPath(splitTarget(target).path, documentPath, workspaceRoot);
-  return local ? { kind: "file", path: local } : { kind: "none" };
+  if (!local) return { kind: "none" };
+  const roots = [workspaceRoot, folderOf(documentPath)].filter((root): root is string => !!root && isLocalAbsolute(root));
+  return roots.some((root) => isPathInside(local, root)) ? { kind: "file", path: local } : { kind: "none" };
 }
 
 /** GitHub's heading anchors: lower case, punctuation dropped, spaces to dashes (letters of every script kept). */

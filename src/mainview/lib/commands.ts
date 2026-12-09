@@ -72,6 +72,9 @@ export const TERMINAL_PASSTHROUGH = new Set([
   "workbench.action.terminal.findPrevious",
 ]);
 
+/** Keys the shell keeps even when a passthrough command is bound to them: Ctrl+_ is undo in readline and emacs. */
+export const TERMINAL_SHELL_KEYS = new Set(["Ctrl+Shift+-"]);
+
 export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   { key: "Ctrl+Shift+P", command: "workbench.action.showCommands" },
   { key: "F1", command: "workbench.action.showCommands" },

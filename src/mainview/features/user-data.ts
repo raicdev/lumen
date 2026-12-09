@@ -172,7 +172,11 @@ async function importFromVsCode(api: ViewFeatureApi, found?: VsCodeInstall[]): P
       if (extensions.failed.length) skippedDetail.push(t("Could not be installed: {0}", listed(extensions.failed)));
     }
   }
-  const newManifests = extensions?.installed.map((extension) => extension.manifest) ?? [];
+  // Read from disk, not the extension host: an import started while the host is still loading would see no extensions.
+  const { extensions: installedNow } = await rpcApi()
+    .request.extensionsList({})
+    .catch(() => ({ extensions: [] as { manifest: ExtensionManifest }[] }));
+  const newManifests = [...installedNow.map((extension) => extension.manifest), ...(extensions?.installed.map((extension) => extension.manifest) ?? [])];
 
   if (install.settings !== null) {
     const { platform } = await rpcApi()

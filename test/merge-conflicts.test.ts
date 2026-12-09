@@ -168,7 +168,9 @@ test("resolution text of a single conflict", () => {
 
 test("files with conflict markers are detected before staging", () => {
   assert.equal(hasConflictMarkers(PLAIN), true);
-  assert.equal(hasConflictMarkers("a\r\n=======\r\n"), true);
+  assert.equal(hasConflictMarkers(PLAIN.replace(/\n/g, "\r\n")), true);
+  // A heading underline (RST, setext Markdown) is not a conflict.
+  assert.equal(hasConflictMarkers("Title\r\n=======\r\n"), false);
   assert.equal(hasConflictMarkers("no markers\n  <<<<<<< indented\n"), false);
 });
 

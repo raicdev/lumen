@@ -54,7 +54,7 @@ export function startDisplayLanguage(): void {
     // Say it in the language being switched to: that is the one the user reads.
     const message = CATALOGS[next]["Reload the window to change the display language."] ?? "Reload the window to change the display language.";
     const action = CATALOGS[next]["Reload"] ?? "Reload";
-    void notify("info", message, [action]).then((choice) => {
+    void notify("info", message, [action], undefined, { sticky: true }).then((choice) => {
       if (choice === 0) location.reload();
     });
   });

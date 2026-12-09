@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SearchMatch, SearchOptions } from "../../shared/types";
 import { api } from "../lib/rpc";
 import { searchExcludeSettings } from "../lib/file-settings";
+import { useSettings } from "../lib/settings";
 import { extensionService } from "../lib/extensions";
 import { showDialog } from "../lib/dialog";
 import { toast } from "../lib/toast";
@@ -47,6 +48,10 @@ function Toggle({ active, title, label, onClick }: { active: boolean; title: str
 }
 
 export function SearchView({ workspaceRoot, providerRoots, focusToken, replaceToken, initialQuery, onOpenResult, replaceInOpenDocuments, onReplaced }: Props) {
+  // Search again when the excludes change (compared by value: other setting changes rebuild these objects).
+  const settings = useSettings();
+  const filesExclude = JSON.stringify(settings["files.exclude"]);
+  const searchExclude = JSON.stringify(settings["search.exclude"]);
   const inputRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -143,7 +148,7 @@ export function SearchView({ workspaceRoot, providerRoots, focusToken, replaceTo
       })();
     }, 250);
     return () => clearTimeout(timer);
-  }, [query, caseSensitive, wholeWord, regex, include, exclude, searchKey, workspaceRoot, providerRoots, version]);
+  }, [query, caseSensitive, wholeWord, regex, include, exclude, searchKey, workspaceRoot, providerRoots, version, filesExclude, searchExclude]);
 
   if (!workspaceRoot && !providerRoots.length) return <div className="tree-empty">{t("Open a folder to search")}</div>;
 

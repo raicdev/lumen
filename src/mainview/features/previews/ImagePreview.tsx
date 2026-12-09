@@ -41,7 +41,8 @@ export function ImagePreview({ path, api }: { path: string; api: ViewFeatureApi 
   const load = useCallback(
     async (reload: boolean) => {
       if (!reload) setState({ status: "loading" });
-      const result = await readFileBytes(path, imageMimeType(path) ?? "application/octet-stream", MAX_IMAGE_BYTES);
+      // The user opened this image: it is read even from a network share (a Markdown file's images are not).
+      const result = await readFileBytes(path, imageMimeType(path) ?? "application/octet-stream", MAX_IMAGE_BYTES, true);
       if ("error" in result) {
         setState(
           result.tooLarge

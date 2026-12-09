@@ -25,20 +25,26 @@ export function appearanceExtensions(s: Settings, fontSize: number): Extension[]
 
 const CURSOR_COLOR = "var(--vscode-editorCursor-foreground)";
 
+/**
+ * The cursor rules are `!important` and one class more specific than the 1.5px line in
+ * styles/core/editor.css (itself `!important` to beat CodeMirror's base theme).
+ */
+const CURSOR = "& .cm-cursorLayer .cm-cursor";
+
 function cursorStyle(style: Settings["editor.cursorStyle"]): Record<string, Record<string, string>> {
-  const box = { borderLeft: "none", marginLeft: "0", width: "1ch", boxSizing: "border-box" };
+  const box = { borderLeft: "none !important", marginLeft: "0", width: "1ch", boxSizing: "border-box" };
   switch (style) {
     case "line-thin":
-      return { ".cm-cursor": { borderLeftWidth: "1px", marginLeft: "-0.5px" } };
+      return { [CURSOR]: { borderLeftWidth: "1px !important", marginLeft: "-0.5px" } };
     case "block":
       // Half transparent, so the character under it stays readable in light and dark themes.
-      return { ".cm-cursor": { ...box, backgroundColor: CURSOR_COLOR, opacity: "0.5" } };
+      return { [CURSOR]: { ...box, backgroundColor: CURSOR_COLOR, opacity: "0.5" } };
     case "block-outline":
-      return { ".cm-cursor": { ...box, border: `1px solid ${CURSOR_COLOR}` } };
+      return { [CURSOR]: { ...box, border: `1px solid ${CURSOR_COLOR} !important` } };
     case "underline":
-      return { ".cm-cursor": { ...box, borderBottom: `2px solid ${CURSOR_COLOR}` } };
+      return { [CURSOR]: { ...box, borderBottom: `2px solid ${CURSOR_COLOR} !important` } };
     case "underline-thin":
-      return { ".cm-cursor": { ...box, borderBottom: `1px solid ${CURSOR_COLOR}` } };
+      return { [CURSOR]: { ...box, borderBottom: `1px solid ${CURSOR_COLOR} !important` } };
     default:
       return {};
   }

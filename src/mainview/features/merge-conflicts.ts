@@ -383,7 +383,11 @@ const commands: FeatureCommand[] = [
 /** The number of conflicts in the active text editor (0 when it is hidden behind another kind of tab). */
 function activeConflictCount(): number {
   const view = activeView();
-  if (!view || !view.dom.getClientRects().length) return 0;
+  if (!view) return 0;
+  // Decided by the active tab, not the DOM: during the render that switches tabs the old editor is still visible.
+  const active = featureApi?.activeEditorPath();
+  const path = view.state.facet(conflictDocument)?.path;
+  if (!active || !path || active.toLowerCase() !== path.toLowerCase()) return 0;
   return conflictsOf(view.state).length;
 }
 

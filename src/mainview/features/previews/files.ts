@@ -16,17 +16,17 @@ function decodeBase64(data: string): Uint8Array<ArrayBuffer> {
 }
 
 /** A file's bytes as a Blob of `type`; files larger than `maxBytes` are not read (`tooLarge`). */
-export async function readFileBytes(path: string, type: string, maxBytes: number): Promise<FileBytes | FileBytesError> {
+export async function readFileBytes(path: string, type: string, maxBytes: number, opened = false): Promise<FileBytes | FileBytesError> {
   // A file rewritten while it is read is read again (twice at most).
   for (let attempt = 0; attempt < 3; attempt++) {
-    const first = await api().request.readFileChunk({ path, offset: 0, length: CHUNK });
+    const first = await api().request.readFileChunk({ path, offset: 0, length: CHUNK, opened });
     if ("error" in first) return { error: first.error };
     if (first.size > maxBytes) return { error: "File too large", size: first.size, tooLarge: true };
     const parts: Uint8Array<ArrayBuffer>[] = [decodeBase64(first.data)];
     let offset = parts[0]!.length;
     let changed = false;
     while (offset < first.size) {
-      const next = await api().request.readFileChunk({ path, offset, length: CHUNK });
+      const next = await api().request.readFileChunk({ path, offset, length: CHUNK, opened });
       if ("error" in next) return { error: next.error };
       if (next.version !== first.version) {
         changed = true;

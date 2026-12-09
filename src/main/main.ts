@@ -391,7 +391,7 @@ function windowRpc(w: AppWindow) {
 
         readFile: async ({ path, encoding, force }) => await readTextFile(path, encoding, !!force),
 
-        readFileChunk: async ({ path, offset, length }) => await readFileChunk(path, offset, length),
+        readFileChunk: async ({ path, offset, length, opened }) => await readFileChunk(path, offset, length, opened),
 
         writeFile: async ({ path, content, encoding, expectedVersion }) => {
           const result = await writeTextFile(path, content, { encoding, expectedVersion });

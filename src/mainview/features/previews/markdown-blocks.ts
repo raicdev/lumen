@@ -2,34 +2,48 @@ import { Marked, type Token, type TokensList } from "marked";
 import { blockStartLines, splitFrontMatter } from "../../../shared/previews.ts";
 
 /**
- * Markdown → HTML for the preview, one top-level block at a time so each one
- * knows its first source line (scroll sync). GitHub-flavored: tables, task
- * lists, strikethrough, autolinks. The HTML is NOT safe yet: raw HTML of the
- * document passes through, and markdown-sanitize.ts cleans it before it
- * reaches the page.
+ * Markdown → HTML for the preview, GitHub-flavored: tables, task lists,
+ * strikethrough, autolinks. The document is one HTML string (raw HTML that
+ * wraps Markdown, such as `<div align="center">` … `</div>` or `<details>`,
+ * spans several top-level blocks); the first element of each top-level block
+ * carries its source line in `lineAttribute` (scroll sync). The HTML is NOT
+ * safe yet: raw HTML of the document passes through, and markdown-sanitize.ts
+ * cleans it before it reaches the page.
  */
 
 const marked = new Marked({ gfm: true, breaks: false, async: false });
 
-export type MarkdownBlock = {
-  /** 0-based line of the source where the block starts. */
-  line: number;
+export type RenderedMarkdown = {
   html: string;
+  /** The attribute that holds the 0-based source line of a block's first element (random: the document cannot forge it). */
+  lineAttribute: string;
 };
 
-export function renderMarkdownBlocks(source: string): MarkdownBlock[] {
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+/** A fresh, unguessable attribute name for the source lines. */
+export function newLineAttribute(): string {
+  return `data-lumen-line-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+}
+
+/** `html` with `attribute="line"` added to its first tag, when it starts with an element. */
+function markFirstElement(html: string, attribute: string, line: number): string {
+  return html.replace(/^(\s*<[a-zA-Z][a-zA-Z0-9-]*)(?=[\s/>])/, `$1 ${attribute}="${line}"`);
+}
+
+export function renderMarkdown(source: string, lineAttribute = newLineAttribute()): RenderedMarkdown {
   const { body, lines } = splitFrontMatter(source);
   let tokens: TokensList;
   try {
     tokens = marked.lexer(body);
   } catch {
-    return [{ line: 0, html: `<pre>${body.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>` }];
+    return { html: `<pre ${lineAttribute}="${lines}">${escapeHtml(body)}</pre>`, lineAttribute };
   }
   const starts = blockStartLines(
     tokens.map((token) => token.raw ?? ""),
     lines,
   );
-  const blocks: MarkdownBlock[] = [];
+  const parts: string[] = [];
   tokens.forEach((token: Token, index) => {
     if (token.type === "space" || token.type === "def") return;
     // Reference links ([text][ref]) resolve against the definitions of the whole document.
@@ -38,9 +52,9 @@ export function renderMarkdownBlocks(source: string): MarkdownBlock[] {
     try {
       html = marked.parser(single);
     } catch {
-      html = `<pre>${token.raw.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`;
+      html = `<pre>${escapeHtml(token.raw)}</pre>`;
     }
-    blocks.push({ line: starts[index]!, html });
+    parts.push(markFirstElement(html, lineAttribute, starts[index]!));
   });
-  return blocks;
+  return { html: parts.join(""), lineAttribute };
 }

@@ -222,6 +222,12 @@ export function SettingsEditor({ open, onClose }: Props) {
   /** Values and defaults of the selected scope (extension configurationDefaults are the defaults). */
   const scopedSettings = language ? getSettingsForLanguage(language) : settings;
   const scopedDefaults = useMemo(() => getDefaultSettings(language || undefined), [language]);
+  // What a language scope starts from: removing a user-level pattern there must turn it off, not just drop it.
+  const inheritedValue = (key: SettingKey): unknown => {
+    const base = scopedDefaults[key];
+    const user = settings[key];
+    return language && base && typeof base === "object" && !Array.isArray(base) && user && typeof user === "object" ? { ...base, ...user } : base;
+  };
 
   const languages = useMemo(() => {
     const ids = new Set([...configurationDefaultLanguages(), ...configurationLanguageOverrides()]);
@@ -429,7 +435,7 @@ export function SettingsEditor({ open, onClose }: Props) {
                           <SettingValueEditor
                             control={entry.control}
                             value={value}
-                            defaults={scopedDefaults[entry.key]}
+                            defaults={inheritedValue(entry.key)}
                             min={entry.min}
                             max={entry.max}
                             onChange={(next) => set(entry.key, next as never)}

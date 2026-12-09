@@ -151,3 +151,21 @@ test("editor font zoom is a level on top of editor.fontSize", () => {
   assert.equal(clampZoomLevel(-99), -5);
   assert.equal(clampZoomLevel(Number.NaN), 0);
 });
+
+test("Quick Open skips node_modules and dot-folders unless an exclude turns them off", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lumen-reinclude-"));
+  try {
+    for (const file of ["node_modules/pkg/index.js", ".github/workflows/ci.yml", "src/a.ts"]) {
+      mkdirSync(join(dir, file, ".."), { recursive: true });
+      writeFileSync(join(dir, file), "x");
+    }
+    assert.deepEqual(listWorkspaceFiles(dir).sort(), ["src/a.ts"]);
+    assert.deepEqual(listWorkspaceFiles(dir, 100, { "**/node_modules": false, ".github": false }).sort(), [
+      ".github/workflows/ci.yml",
+      "node_modules/pkg/index.js",
+      "src/a.ts",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

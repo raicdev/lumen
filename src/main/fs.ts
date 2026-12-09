@@ -1,8 +1,9 @@
 import { isUtf8 } from "buffer";
 import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, renameSync, rmSync, readFileSync, type Stats } from "fs";
-import { mkdir, open, readFile, writeFile } from "fs/promises";
-import { join, basename, dirname, extname, relative } from "path";
+import { lstat, mkdir, open, readFile, readlink, stat, writeFile } from "fs/promises";
+import { join, basename, dirname, extname, relative, resolve, parse } from "path";
 import { encodingLabel } from "../shared/encodings.ts";
+import { isUncOrDevicePath } from "../shared/previews.ts";
 import { compileExcludes, type GlobExcludes } from "../shared/file-settings.ts";
 import { buildMatcher, replaceText } from "../shared/search-replace.ts";
 import type { FileChunk, FileEntry, OpenFileResult, SearchOptions } from "../shared/types.ts";
@@ -26,6 +27,26 @@ const IGNORE = new Set([
   ".DS_Store",
   "Thumbs.db",
 ]);
+
+/**
+ * Whether Quick Open and search skip a name by default (IGNORE and dot-files, standing in for
+ * .gitignore, which Lumen does not read), unless the user's excludes set that name's pattern to false.
+ */
+function skippedByDefault(name: string, reincluded: ReadonlySet<string>): boolean {
+  if (reincluded.has(name.toLowerCase())) return false;
+  return IGNORE.has(name) || (name.startsWith(".") && name !== ".env" && name !== ".gitignore");
+}
+
+/** Names set to false in the exclude maps, as `<name>` or with a leading `**` folder wildcard. */
+function reincludedNames(...maps: (GlobExcludes | null | undefined)[]): Set<string> {
+  const names = new Set<string>();
+  for (const map of maps)
+    for (const [pattern, value] of Object.entries(map ?? {})) {
+      const name = /^(?:\*\*\/)?([^*?/[\]{}\\]+)\/?$/.exec(pattern.trim())?.[1];
+      if (value === false && name) names.add(name.toLowerCase());
+    }
+  return names;
+}
 
 /** Extensions of files that are never text: listed in Quick Open, but not opened as text or searched. */
 const BINARY_EXTS = new Set([
@@ -220,6 +241,45 @@ export async function readTextFile(filePath: string, encoding?: string, force = 
   }
 }
 
+/** DOS device names (`CON`, `NUL`, `COM1.png`, …): a file with such a name opens the device on Windows. */
+const WINDOWS_DEVICE_NAME = /^(con|prn|aux|nul|conin\$|conout\$|clock\$|com[0-9¹²³]|lpt[0-9¹²³])(\.[^.]*)?[ .]*$/i;
+
+/**
+ * Why `readFileChunk` refuses a path, if it does. It only reads local files:
+ * previews (a README's images) must never make Windows connect to a share
+ * (SMB, WebDAV), which sends the user's NTLM credentials and blocks for half a
+ * minute on an unreachable host. UNC and device paths, relative paths, DOS
+ * device names, and symbolic links or junctions along the path that lead to a
+ * share are refused.
+ */
+async function refusedChunkPath(filePath: string, depth = 0): Promise<string | null> {
+  const remote = "Network and device paths are not read";
+  if (isUncOrDevicePath(filePath)) return remote;
+  const windows = process.platform === "win32";
+  if (windows ? !/^[a-z]:[\\/]/i.test(filePath) : !filePath.startsWith("/")) return "Not an absolute path";
+  const parts = filePath
+    .slice(parse(filePath).root.length)
+    .split(/[\\/]+/)
+    .filter(Boolean);
+  if (windows && parts.some((part) => WINDOWS_DEVICE_NAME.test(part))) return remote;
+  if (depth > 8) return "Too many symbolic links";
+  let current = parse(filePath).root;
+  for (const [index, part] of parts.entries()) {
+    current = join(current, part);
+    let isLink: boolean;
+    try {
+      isLink = (await lstat(current)).isSymbolicLink();
+    } catch {
+      return null; // Missing: the read reports it.
+    }
+    if (!isLink) continue;
+    const target = await readlink(current);
+    if (isUncOrDevicePath(target)) return remote;
+    return await refusedChunkPath(resolve(dirname(current), target, ...parts.slice(index + 1)), depth + 1);
+  }
+  return null;
+}
+
 /** The most bytes one `readFileChunk` returns (base64 over the bridge: keep messages moderate). */
 export const MAX_FILE_CHUNK = 4 * 1024 * 1024;
 
@@ -228,9 +288,19 @@ export const MAX_FILE_CHUNK = 4 * 1024 * 1024;
  * size and version (images and other binary content the window shows; it reads
  * big files in several chunks).
  */
-export async function readFileChunk(filePath: string, offset = 0, length = MAX_FILE_CHUNK): Promise<FileChunk | { error: string }> {
+export async function readFileChunk(
+  filePath: string,
+  offset = 0,
+  length = MAX_FILE_CHUNK,
+  /** A file the user opened (the image editor), not one a document names: network paths are read, as the text editor does. */
+  opened = false,
+): Promise<FileChunk | { error: string }> {
   let handle: Awaited<ReturnType<typeof open>> | null = null;
   try {
+    const refused = opened ? null : await refusedChunkPath(filePath);
+    if (refused) return { error: refused };
+    // Not opened unless it is a plain file (opening a FIFO or a device blocks).
+    if (!(await stat(filePath)).isFile()) return { error: "Not a file" };
     handle = await open(filePath, "r");
     const stats = await handle.stat();
     if (!stats.isFile()) return { error: "Not a file" };
@@ -331,6 +401,7 @@ export function renamePath(oldPath: string, newPath: string): { success: boolean
 export function listWorkspaceFiles(root: string, maxFiles = 2000, exclude?: GlobExcludes): string[] {
   const results: string[] = [];
   const excluded = compileExcludes(exclude);
+  const reincluded = reincludedNames(exclude);
 
   function walk(dir: string) {
     if (results.length >= maxFiles) return;
@@ -344,8 +415,7 @@ export function listWorkspaceFiles(root: string, maxFiles = 2000, exclude?: Glob
 
     for (const name of names) {
       if (results.length >= maxFiles) return;
-      if (IGNORE.has(name)) continue;
-      if (name.startsWith(".") && name !== ".env" && name !== ".gitignore") continue;
+      if (skippedByDefault(name, reincluded)) continue;
 
       const full = join(dir, name);
       if (excluded?.(relative(root, full), siblings)) continue;
@@ -451,6 +521,7 @@ function walkTextFiles(root: string, options: SearchOptions & { maxFileBytes?: n
   const include = globList(options.include);
   const exclude = globList(options.exclude);
   const excluded = compileExcludes(options.excludeGlobs);
+  const reincluded = reincludedNames(options.excludeGlobs);
   const maxFileBytes = options.maxFileBytes ?? 512 * 1024;
   let stopped = false;
 
@@ -464,8 +535,7 @@ function walkTextFiles(root: string, options: SearchOptions & { maxFileBytes?: n
     const siblings = excluded ? new Set(names.map((name) => name.toLowerCase())) : undefined;
     for (const name of names) {
       if (stopped) return;
-      if (IGNORE.has(name)) continue;
-      if (name.startsWith(".") && name !== ".env" && name !== ".gitignore") continue;
+      if (skippedByDefault(name, reincluded)) continue;
 
       const full = join(dir, name);
       const rel = relative(root, full).replace(/\\/g, "/");

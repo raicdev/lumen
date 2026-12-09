@@ -72,11 +72,13 @@ async function show(next: UpdateState): Promise<void> {
       return;
     case "ready": {
       if (!firstTime(next, `ready:${next.release.version}`)) return;
-      const choice = await notify("info", t("Lumen {0} has been downloaded. Restart Lumen to update.", next.release.version), [
-        t("Restart to Update"),
-        t("Release Notes"),
-        t("Later"),
-      ]);
+      const choice = await notify(
+        "info",
+        t("Lumen {0} has been downloaded. Restart Lumen to update.", next.release.version),
+        [t("Restart to Update"), t("Release Notes"), t("Later")],
+        undefined,
+        { sticky: true },
+      );
       if (choice === 0) await restartToUpdate();
       else if (choice === 1) openReleasePage(next.release.url);
       return;

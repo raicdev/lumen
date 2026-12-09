@@ -63,6 +63,9 @@ const isEntry = (value: unknown): value is LocalHistoryEntry => {
 
 const errorCode = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code;
 
+/** The queue key of renames (not a history folder). */
+const MOVE_QUEUE = "<move>";
+
 export class LocalHistoryStore {
   readonly dir: string;
   readonly #now: () => number;
@@ -173,11 +176,12 @@ export class LocalHistoryStore {
   async add(path: string, options: { source?: string; sourceDescription?: string; limits: LocalHistoryLimits }): Promise<LocalHistoryEntry | null> {
     const source = options.source || LOCAL_HISTORY_SOURCE.saved;
     const { limits } = options;
-    const info = await stat(path);
-    if (!info.isFile() || info.size > Math.max(0, limits.maxFileSize) * 1024) return null;
-    const bytes = await readFile(path);
     const folder = this.folderOf(path);
+    // Read inside the queue, so two quick saves are recorded in the order they happened.
     return await this.#exclusive(folder, async () => {
+      const info = await stat(path);
+      if (!info.isFile() || info.size > Math.max(0, limits.maxFileSize) * 1024) return null;
+      const bytes = await readFile(path);
       const index = await this.#readIndex(folder, path);
       if (!index) return null;
       const now = this.#now();
@@ -295,6 +299,12 @@ export class LocalHistoryStore {
    * (merged into what the new paths already had).
    */
   async move(oldPath: string, newPath: string): Promise<void> {
+    // One move at a time (a → b then b → c must see b's history), and each folder is
+    // held while it is copied, so an entry being recorded is not deleted with it.
+    await this.#exclusive(MOVE_QUEUE, async () => await this.#move(oldPath, newPath));
+  }
+
+  async #move(oldPath: string, newPath: string): Promise<void> {
     const from = keyOf(oldPath);
     let names: string[];
     try {
@@ -304,32 +314,36 @@ export class LocalHistoryStore {
     }
     for (const name of names) {
       const folder = join(this.dir, name);
-      const index = await this.#readIndex(folder, null);
-      const path = index && pathOfResource(index.resource);
-      if (!index || !path) continue;
-      const key = keyOf(path);
-      if (key !== from && !key.startsWith(from.endsWith(sep) ? from : from + sep)) continue;
-      const target = join(newPath, path.slice(resolve(oldPath).length));
-      const targetFolder = this.folderOf(target);
-      if (targetFolder === folder) continue;
-      await this.#exclusive(targetFolder, async () => {
-        const existing = await this.#readIndex(targetFolder, target);
-        if (!existing) return;
-        await mkdir(targetFolder, { recursive: true });
-        for (const entry of index.entries) {
-          const id = existing.entries.some((other) => other.id.toLowerCase() === entry.id.toLowerCase()) ? this.#newId(target, existing.entries) : entry.id;
-          try {
-            await writeFile(join(targetFolder, id), await readFile(join(folder, entry.id)));
-          } catch {
-            continue;
-          }
-          existing.entries.push({ ...entry, id });
-        }
-        existing.entries.sort((a, b) => a.timestamp - b.timestamp);
-        await this.#writeIndex(targetFolder, existing);
-        await rm(folder, { recursive: true, force: true });
-      });
+      await this.#exclusive(folder, async () => await this.#moveFolder(folder, from, oldPath, newPath));
     }
+  }
+
+  async #moveFolder(folder: string, from: string, oldPath: string, newPath: string): Promise<void> {
+    const index = await this.#readIndex(folder, null);
+    const path = index && pathOfResource(index.resource);
+    if (!index || !path) return;
+    const key = keyOf(path);
+    if (key !== from && !key.startsWith(from.endsWith(sep) ? from : from + sep)) return;
+    const target = join(newPath, path.slice(resolve(oldPath).length));
+    const targetFolder = this.folderOf(target);
+    if (targetFolder === folder) return;
+    await this.#exclusive(targetFolder, async () => {
+      const existing = await this.#readIndex(targetFolder, target);
+      if (!existing) return;
+      await mkdir(targetFolder, { recursive: true });
+      for (const entry of index.entries) {
+        const id = existing.entries.some((other) => other.id.toLowerCase() === entry.id.toLowerCase()) ? this.#newId(target, existing.entries) : entry.id;
+        try {
+          await writeFile(join(targetFolder, id), await readFile(join(folder, entry.id)));
+        } catch {
+          continue;
+        }
+        existing.entries.push({ ...entry, id });
+      }
+      existing.entries.sort((a, b) => a.timestamp - b.timestamp);
+      await this.#writeIndex(targetFolder, existing);
+      await rm(folder, { recursive: true, force: true });
+    });
   }
 }
 

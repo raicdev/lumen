@@ -173,7 +173,7 @@
   user-select: text;
 }
 
-.markdown-preview-body > .md-block:first-child > :first-child {
+.markdown-preview-body > :first-child {
   margin-top: 16px;
 }
 

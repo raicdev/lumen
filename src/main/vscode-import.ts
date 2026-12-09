@@ -90,7 +90,8 @@ export function dedupeExtensions(list: VsCodeExtensionRef[], obsolete: ReadonlyS
 
 async function readText(path: string): Promise<string | null> {
   try {
-    return await readFile(path, "utf8");
+    // Windows editors may save settings.json with a byte order mark, which JSON.parse rejects.
+    return (await readFile(path, "utf8")).replace(/^\uFEFF/, "");
   } catch {
     return null;
   }

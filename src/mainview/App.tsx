@@ -93,6 +93,7 @@ import {
   recentCommandIds,
   rememberCommand,
   TERMINAL_PASSTHROUGH,
+  TERMINAL_SHELL_KEYS,
   type Command,
 } from "./lib/commands";
 import { focusContext, KEYBINDINGS_CHANGED_EVENT, keyFromEvent, loadKeybindingOverrides, OVERRIDES_KEY, saveKeybindingOverrides } from "./lib/keybindings";
@@ -217,6 +218,12 @@ type ReadDocumentResult = {
   readOnly?: boolean;
   readOnlyMessage?: string;
 };
+
+/**
+ * Whether files.autoSave applies: not to untitled editors, nor to settings.json / keybindings.json,
+ * whose save applies them (a half-typed value would take effect, or fail, at every pause).
+ */
+const canAutoSave = (path: string) => !isUntitled(path) && !isUserDataUri(path);
 
 /** Read a document: from disk (in `encoding` when given), or from the file system an extension provides. */
 async function readDocument(path: string, encoding?: string): Promise<ReadDocumentResult | { error: string; binary?: boolean }> {
@@ -723,9 +730,12 @@ export function App() {
 
       // A feature's editor (notebooks) renders the whole file: its own tab, taking the place of a plain tab of the file.
       const featureTab = parseFeatureEditorTab(path);
+      // An extension's default custom editor (Draw.io for *.drawio.png) wins over Lumen's own viewers, as in VS Code.
+      const extensionDefault =
+        !options.viewType && extensionService.hasExtensions && !!extensionService.defaultCustomEditorFor(path, docs.current.get(path)?.language);
       const featureOpener = featureTab
         ? editorOpenerById(featureTab.openerId)
-        : isUntitled(path) && !options.viewType
+        : (isUntitled(path) && !options.viewType) || extensionDefault
           ? null
           : resolveEditorOpener(path, options.viewType, !!groupsRef.current[groupId]?.tabs.some((tab) => tab.path === path));
       if (isFeatureEditorTab(path) && !featureOpener) return false;
@@ -846,7 +856,7 @@ export function App() {
           savedContent: doc.savedContent,
           readOnly: doc.readOnly,
         });
-        if (previous && getSettings()["files.autoSave"] === "onFocusChange" && !isUntitled(previous) && isDocDirty(previous)) {
+        if (previous && getSettings()["files.autoSave"] === "onFocusChange" && canAutoSave(previous) && isDocDirty(previous)) {
           void saveDocRef.current(previous);
         }
         void loadGitBase(path);
@@ -3597,7 +3607,9 @@ export function App() {
         .filter(
           (binding) =>
             (!binding.when || binding.when === context) &&
-            (context !== "terminal" || TERMINAL_PASSTHROUGH.has(binding.command) || !!binding.whenExpr?.includes("terminalFocus")) &&
+            (context !== "terminal" ||
+              (TERMINAL_PASSTHROUGH.has(binding.command) && !TERMINAL_SHELL_KEYS.has(sequence)) ||
+              !!binding.whenExpr?.includes("terminalFocus")) &&
             (!binding.whenExpr || extensionService.when(binding.whenExpr, contextKey)),
         )
         // Bindings scoped to the focused part (or with a when clause) win over global ones.
@@ -4135,7 +4147,7 @@ export function App() {
       }
       // files.autoSave = afterDelay
       const s = getSettings();
-      if (s["files.autoSave"] === "afterDelay" && !isUntitled(path)) {
+      if (s["files.autoSave"] === "afterDelay" && canAutoSave(path)) {
         const timers = autoSaveTimers.current;
         const existing = timers.get(path);
         if (existing) clearTimeout(existing);
@@ -4245,7 +4257,7 @@ export function App() {
     const onBlur = () => {
       if (getSettings()["files.autoSave"] !== "onFocusChange") return;
       for (const path of docs.current.keys()) {
-        if (!isUntitled(path) && isDocDirty(path)) void saveDocRef.current(path);
+        if (canAutoSave(path) && isDocDirty(path)) void saveDocRef.current(path);
       }
     };
     window.addEventListener("blur", onBlur);

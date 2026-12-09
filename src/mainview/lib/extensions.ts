@@ -229,11 +229,13 @@ export function normalizeKeybinding(key: string): string {
         names[keyPart] ??
         (/^f\d{1,2}$/.test(keyPart)
           ? keyPart.toUpperCase()
-          : /^numpad(\d)$/.test(keyPart)
-            ? keyPart.slice(6)
-            : keyPart.length === 1
-              ? keyPart.toUpperCase()
-              : keyPart);
+          : keyPart === "numpad0"
+            ? "NumPad0"
+            : /^numpad(\d)$/.test(keyPart)
+              ? keyPart.slice(6)
+              : keyPart.length === 1
+                ? keyPart.toUpperCase()
+                : keyPart);
       out.push(name);
       return out.join("+");
     })
