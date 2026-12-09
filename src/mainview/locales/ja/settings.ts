@@ -19,6 +19,7 @@ export const settings: Record<string, string> = {
   "Add Item": "項目の追加",
   Column: "列",
   "When: {0}": "条件: {0}",
+  "Open Settings (JSON)": "設定を開く (JSON)",
 
   "Font Size": "フォント サイズ",
   "Controls the font size in pixels.": "フォント サイズをピクセル単位で制御します。",

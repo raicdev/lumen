@@ -1,5 +1,6 @@
-import { ChevronRight, RotateCcw, X } from "lucide-react";
+import { Braces, ChevronRight, RotateCcw, X } from "lucide-react";
 import { ModalEditorTitleActions } from "../features/menus-walkthroughs/MenuActions";
+import { openUserSettingsJson } from "../features/user-data";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   SETTINGS_SCHEMA,
@@ -374,6 +375,17 @@ export function SettingsEditor({ open, onClose }: Props) {
             {t("Modified")}
           </label>
           <ModalEditorTitleActions activeEditor="workbench.editor.settings2" />
+          <button
+            type="button"
+            className="icon-btn"
+            title={t("Open Settings (JSON)")}
+            onClick={() => {
+              onClose();
+              openUserSettingsJson();
+            }}
+          >
+            <Braces size={16} />
+          </button>
           <button type="button" className="icon-btn" title={t("Close (Esc)")} onClick={onClose}>
             <X size={16} />
           </button>

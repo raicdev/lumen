@@ -33,6 +33,7 @@ import { diffTabPath, isDiffTab, parseDiffTab } from "./lib/diff-tab";
 import { gitUri, parseGitUri } from "./lib/git-uri";
 import { conflictSideDocument } from "./lib/merge-conflicts";
 import { readLocalHistoryDocument, recordLocalHistory } from "./lib/local-history";
+import { isUserDataUri, readUserDataDocument, writeUserDataDocument } from "./lib/user-data";
 import { blameText, blameTooltip, relativeTime } from "./lib/git-blame";
 import { isSmart, isTsFamily, isUntitled, isVirtualDocument, lspStatusLabel, type CursorInfo, type EditorController, type Location } from "./lib/editor";
 import { isWebviewTab, useWebviews, webviewIdOf, webviewService, webviewTabPath, type SavedWebview } from "./lib/webviews";
@@ -82,7 +83,7 @@ import {
   TERMINAL_PASSTHROUGH,
   type Command,
 } from "./lib/commands";
-import { focusContext, keyFromEvent, loadKeybindingOverrides, OVERRIDES_KEY, saveKeybindingOverrides } from "./lib/keybindings";
+import { focusContext, KEYBINDINGS_CHANGED_EVENT, keyFromEvent, loadKeybindingOverrides, OVERRIDES_KEY, saveKeybindingOverrides } from "./lib/keybindings";
 import { zoomIn, zoomOut, zoomReset } from "./lib/window-zoom";
 import { extractSymbols, flattenSymbols } from "./lib/symbols";
 import { applyTextEdits, saveParticipantEdits } from "./lib/text-edits";
@@ -215,6 +216,7 @@ async function readDocument(path: string, encoding?: string): Promise<ReadDocume
     ]);
     return { content: content ?? "", language: fileLanguage(gitVersion.path, language), readOnly: true };
   }
+  if (isUserDataUri(path)) return readUserDataDocument(path);
   // A side of "Compare Changes" of a merge conflict (features/merge-conflicts.ts).
   const conflictSide = conflictSideDocument(path);
   if (conflictSide) return conflictSide;
@@ -250,6 +252,7 @@ async function writeDocument(
   content: string,
   options: { encoding?: string; expectedVersion?: string } = {},
 ): Promise<{ success: boolean; error?: string; conflict?: boolean; version?: string }> {
+  if (isUserDataUri(path)) return writeUserDataDocument(path, content);
   if (!isVirtualDocument(path)) return await api().request.writeFile({ path, content, ...options });
   try {
     await extensionService.call("writeVirtualFile", path, content);
@@ -3759,6 +3762,7 @@ export function App() {
         runCommandRef.current(id, false, args[0]);
         return true;
       },
+      hasCommand: (id) => allCommandsRef.current.has(id) || extensionService.getSnapshot().hostCommands.has(id),
       showSideView: (view) => act.current.showView(view as SideView),
       showPanelTab: (tab) => act.current.showPanel(tab as PanelTab),
       markTabDirty: (tabPath, dirty) => mapAllTabs((tab) => (tab.path === tabPath && !!tab.dirty !== dirty ? { ...tab, dirty } : tab)),
@@ -4367,7 +4371,13 @@ export function App() {
       if (event.key === null || event.key === RECENT_KEY) setRecent(recentFolders());
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    // keybindings.json was saved (lib/user-data.ts).
+    const onKeybindings = () => setOverrides(loadKeybindingOverrides());
+    window.addEventListener(KEYBINDINGS_CHANGED_EVENT, onKeybindings);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(KEYBINDINGS_CHANGED_EVENT, onKeybindings);
+    };
   }, []);
 
   // Extensions start once the last workspace (and its editors) is back; the splash gives way to it.

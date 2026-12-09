@@ -360,9 +360,12 @@ export function isVirtualDocument(path: string | null | undefined): path is stri
   return !!path && /^\w[\w+.-]+:/.test(path) && !/^(untitled|terminal|webview):/.test(path);
 }
 
-/** Documents the language service never sees: untitled ones and those of extension file systems. */
+/**
+ * Documents the language service never sees: untitled ones and those of extension file systems.
+ * The user's settings.json / keybindings.json (`lumen-userdata:`, lib/user-data.ts) get JSON checks and completions.
+ */
 export function noLanguageService(path: string) {
-  return isUntitled(path) || isVirtualDocument(path);
+  return isUntitled(path) || (isVirtualDocument(path) && !path.startsWith("lumen-userdata:"));
 }
 
 /* ── settings-driven extensions ─────────────────────────────────────────── */

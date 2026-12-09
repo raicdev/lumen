@@ -79,6 +79,9 @@ export function focusContext(): FocusContext {
 
 export const OVERRIDES_KEY = "lumen.keybindings";
 
+/** Fired in this window when the user overrides were saved. */
+export const KEYBINDINGS_CHANGED_EVENT = "lumen:keybindings-changed";
+
 /** commandId → keybinding ("" removes the default binding). */
 export function loadKeybindingOverrides(): Record<string, string> {
   try {
@@ -94,6 +97,8 @@ export function saveKeybindingOverrides(overrides: Record<string, string>): void
   } catch {
     /* ignore */
   }
+  // keybindings.json follows (lib/user-data.ts); other windows hear the storage event.
+  window.dispatchEvent(new CustomEvent(KEYBINDINGS_CHANGED_EVENT));
 }
 
 /* ── modifier tracking (Ctrl+Tab editor switcher) ───────────────────────── */

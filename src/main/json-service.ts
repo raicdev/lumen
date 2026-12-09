@@ -19,6 +19,9 @@ const { getLanguageService, TextDocument } = jsonLanguageService;
 /** A contributes.jsonValidation entry: VS Code fileMatch patterns and the schema's URL. */
 export type JsonSchemaAssociation = { fileMatch: string[]; url: string };
 
+/** A schema the window makes itself (the user's settings.json): inline, for files under `folderUri`. */
+export type BuiltInJsonSchema = { uri: string; folderUri: string; fileMatch: string[]; schema: Record<string, unknown> };
+
 /** JSON with comments and trailing commas (VS Code's "jsonc" files). */
 const JSONC_NAMES = new Set([
   "tsconfig.json",
@@ -76,11 +79,15 @@ const service = getLanguageService({
 });
 
 let associations: JsonSchemaAssociation[] = [];
+let builtInSchemas: BuiltInJsonSchema[] = [];
 const configure = () => {
   const settings: LanguageSettings = {
     validate: true,
     allowComments: false,
-    schemas: associations.map((association) => ({ uri: association.url, fileMatch: association.fileMatch })),
+    schemas: [
+      ...associations.map((association) => ({ uri: association.url, fileMatch: association.fileMatch })),
+      ...builtInSchemas.map(({ uri, folderUri, fileMatch, schema }) => ({ uri, folderUri, fileMatch, schema })),
+    ],
   };
   service.configure(settings);
 };
@@ -94,8 +101,16 @@ export function setJsonSchemas(next: JsonSchemaAssociation[]): void {
   configure();
 }
 
+/** Schemas of the window's own documents (replaces the previous set). */
+export function setBuiltInJsonSchemas(next: BuiltInJsonSchema[]): void {
+  builtInSchemas = next;
+  service.resetSchema("");
+  configure();
+}
+
 function parse(path: string, content: string): { document: JsonTextDocument; json: JSONDocument } {
-  const uri = /^\w[\w+.-]+:/.test(path) && !/^[a-zA-Z]:[\\/]/.test(path) ? path : pathToFileURL(path).toString();
+  // A document of another scheme keeps its URI (with the slashes path.normalize turned around on Windows).
+  const uri = /^\w[\w+.-]+:/.test(path) && !/^[a-zA-Z]:[\\/]/.test(path) ? path.replace(/\\/g, "/") : pathToFileURL(path).toString();
   const document = TextDocument.create(uri, isJsonc(path) ? "jsonc" : "json", 1, content);
   return { document, json: service.parseJSONDocument(document) };
 }

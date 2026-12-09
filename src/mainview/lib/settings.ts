@@ -727,6 +727,28 @@ export function resetLanguageSetting(languageId: string, key: SettingKey): void 
   notify();
 }
 
+/** What the user set: built-in settings and `[language]` overrides (settings.json). */
+export function getUserSettings(): { user: Partial<Settings>; languages: Record<string, Partial<Settings>> } {
+  return { user: { ...userSettings }, languages: Object.fromEntries(Object.entries(languageSettings).map(([language, scope]) => [language, { ...scope }])) };
+}
+
+/** Replace every user setting (settings.json was saved): keys left out go back to their defaults. */
+export function replaceUserSettings(user: Record<string, unknown>, languages: Record<string, Record<string, unknown>>): void {
+  const nextUser: UserSettings = {};
+  for (const [key, value] of Object.entries(user)) assignSetting(nextUser as Settings, key, value);
+  const nextLanguages: LanguageUserSettings = {};
+  for (const [language, values] of Object.entries(languages)) {
+    const scope: Partial<Settings> = {};
+    for (const [key, value] of Object.entries(values)) assignSetting(scope as Settings, key, value);
+    if (Object.keys(scope).length) nextLanguages[language.toLowerCase()] = { ...nextLanguages[language.toLowerCase()], ...scope };
+  }
+  userSettings = keepUnchanged(userSettings as Record<string, unknown>, nextUser as Record<string, unknown>) as UserSettings;
+  languageSettings = nextLanguages;
+  persist(STORAGE_KEY, userSettings);
+  persist(LANGUAGE_STORAGE_KEY, languageSettings);
+  notify();
+}
+
 export function onSettingsChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

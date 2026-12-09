@@ -212,6 +212,19 @@ export type GitBlame = {
 
 export type ExtensionInstallResult = { extension?: ExtensionDescription; cancelled?: boolean; error?: string };
 
+/** A VS Code (or Insiders / VSCodium) user folder found on this computer, for Import Settings from VS Code. */
+export type VsCodeInstall = {
+  /** "Visual Studio Code", "Visual Studio Code - Insiders", "VSCodium". */
+  product: string;
+  /** The User folder (settings.json, keybindings.json). */
+  userDir: string;
+  /** Text of settings.json / keybindings.json (null when there is none). */
+  settings: string | null;
+  keybindings: string | null;
+  /** Installed extensions (`publisher.name`), newest version of each. */
+  extensions: { id: string; version: string; displayName?: string }[];
+};
+
 /** A TextMate grammar contributed by an extension (`contributes.grammars`). */
 export type ExtensionGrammar = {
   extensionId: string;
@@ -361,6 +374,11 @@ export type LumenRPC = {
       };
       lspOpen: {
         params: { path: string; content: string; language: string };
+        response: { ok: boolean };
+      };
+      /** JSON schemas of the window's own documents (the user's settings.json), inline, for files under `folderUri`. */
+      jsonSetBuiltInSchemas: {
+        params: { schemas: { uri: string; folderUri: string; fileMatch: string[]; schema: Record<string, unknown> }[] };
         response: { ok: boolean };
       };
       lspChange: {
@@ -541,6 +559,11 @@ export type LumenRPC = {
       getAppInfo: {
         params: Record<string, never>;
         response: AppInfo;
+      };
+      /** VS Code user folders on this computer with their settings, keyboard shortcuts and extensions. */
+      vscodeInstalls: {
+        params: Record<string, never>;
+        response: { installs: VsCodeInstall[] };
       };
       /** The app's processes (Process Explorer). CPU use is measured since the previous call. */
       processList: {

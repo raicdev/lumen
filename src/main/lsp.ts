@@ -15,7 +15,15 @@ import type {
 } from "../shared/types.ts";
 import { isTypeScriptFamily } from "./language.ts";
 import { applyTsServerPlugins, setTsPluginConfig, type TsServerPluginSpec } from "./menus-walkthroughs-ts-plugins.ts";
-import { jsonCompletions, jsonDiagnostics, jsonHover, setJsonSchemas, type JsonSchemaAssociation } from "./json-service.ts";
+import {
+  jsonCompletions,
+  jsonDiagnostics,
+  jsonHover,
+  setBuiltInJsonSchemas,
+  setJsonSchemas,
+  type BuiltInJsonSchema,
+  type JsonSchemaAssociation,
+} from "./json-service.ts";
 
 type OpenDoc = {
   path: string;
@@ -434,6 +442,11 @@ export class LanguageServiceHub {
   /** JSON schemas contributed by extensions (contributes.jsonValidation). */
   setJsonSchemas(associations: JsonSchemaAssociation[]) {
     setJsonSchemas(associations);
+  }
+
+  /** Schemas of the window's own documents (the user's settings.json). */
+  setBuiltInJsonSchemas(schemas: BuiltInJsonSchema[]) {
+    setBuiltInJsonSchemas(schemas);
   }
 
   /** TypeScript server plug-ins contributed by extensions (contributes.typescriptServerPlugins). */

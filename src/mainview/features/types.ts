@@ -28,6 +28,8 @@ export type ViewFeatureApi = {
   /* workbench */
   /** Run a workbench command (palette commands of features included); ones the window does not know go to the extension host. */
   executeCommand(id: string, ...args: unknown[]): void;
+  /** Whether a workbench command (built-in, feature or extension) exists. */
+  hasCommand(id: string): boolean;
   /** Open a file in the editor (the file's editor opener, a custom editor or the text editor). */
   openFile(path: string, options?: { line?: number; character?: number; preview?: boolean; focus?: boolean; beside?: boolean }): Promise<boolean>;
   /** A side-by-side diff of two documents (files, or virtual documents the window can read); the modified side is selected at `selection`. */

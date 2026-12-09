@@ -33,6 +33,7 @@ import { WorkspaceStateStore } from "./workspace-state.ts";
 import { contributedThemes, loadColorTheme } from "./themes.ts";
 import { TerminalManager, terminalProfiles } from "./terminal.ts";
 import { killProcess, listProcesses } from "./process-explorer.ts";
+import { findVsCodeInstalls } from "./vscode-import.ts";
 import { forwardToRunningInstance, instanceSocketPath, serveInstance } from "./single-instance.ts";
 import { UpdateService } from "./updates.ts";
 import { CompatCache, ExtensionManager, analyzeVsix, compareVersions, setDisplayLanguage, userDataDir } from "./extensions/manager.ts";
@@ -434,6 +435,11 @@ function windowRpc(w: AppWindow) {
           return { ok: true };
         },
 
+        jsonSetBuiltInSchemas: ({ schemas }) => {
+          w.lsp.configure("setBuiltInJsonSchemas", schemas);
+          return { ok: true };
+        },
+
         lspChange: ({ path, content }) => {
           w.lsp.notifyIfRunning("change", path, content);
           return { ok: true };
@@ -564,6 +570,8 @@ function windowRpc(w: AppWindow) {
           version: APP_VERSION,
           platform: process.platform,
         }),
+
+        vscodeInstalls: async () => ({ installs: await findVsCodeInstalls() }),
 
         processList: async () => ({
           rows: await listProcesses({
