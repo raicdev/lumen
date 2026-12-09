@@ -284,6 +284,9 @@ class ExtensionService {
   #revealListeners = new Set<(what: "output") => void>();
   #inputValidation = new Map<number, (message: string | null, close?: boolean) => void>();
   #inputButtons = new Map<number, (buttons: HostQuickInputButton[]) => void>();
+  /** The window's own followers of document edits and editor scrolling (previews), with or without extensions. */
+  #documentListeners = new Set<(path: string) => void>();
+  #scrollListeners = new Set<(path: string, firstLine: number) => void>();
   readonly decorationTypes = new Map<string, HostDecorationType>();
   /** path (lower case) → decoration type → ranges */
   readonly decorations = new Map<string, Map<string, HostDecoration[]>>();
@@ -721,7 +724,30 @@ class ExtensionService {
     });
   }
 
+  /** The text of an open document as edited, or null. */
+  documentText(path: string): string | null {
+    return this.#bindings?.content(path) ?? null;
+  }
+
+  /** Called whenever an open document's text changes (every edit). */
+  onDocumentChange(listener: (path: string) => void): () => void {
+    this.#documentListeners.add(listener);
+    return () => void this.#documentListeners.delete(listener);
+  }
+
+  /** Called when a text editor scrolls, with the first line (0-based) at its top. */
+  onEditorScroll(listener: (path: string, firstLine: number) => void): () => void {
+    this.#scrollListeners.add(listener);
+    return () => void this.#scrollListeners.delete(listener);
+  }
+
+  /** A text editor scrolled (lib/editor.ts). */
+  editorScrolled(path: string, firstLine: number) {
+    for (const listener of this.#scrollListeners) listener(path, firstLine);
+  }
+
   documentChanged(path: string) {
+    for (const listener of this.#documentListeners) listener(path);
     if (!this.#snapshot.ready || !this.hasExtensions) return;
     this.#pending.add(path);
     if (this.#flushTimer) return;

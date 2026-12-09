@@ -780,6 +780,9 @@ export class EditorController {
       };
     });
     for (const cb of this.visibleRangesListeners) cb(current.path, ranges);
+    // The line at the top of the scroller (previews follow it).
+    const top = view.lineBlockAtHeight(view.scrollDOM.getBoundingClientRect().top - view.documentTop);
+    extensionService.editorScrolled(current.path, doc.lineAt(Math.min(top.from, doc.length)).number - 1);
   }
 
   /** Whether this editor holds the document (shown or in a background tab). */

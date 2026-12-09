@@ -5,7 +5,7 @@ import { basename, isAbsolute, join, relative, resolve } from "path";
 import { randomUUID } from "crypto";
 import { homedir } from "os";
 import type { LumenRPC, WindowInit } from "../shared/types.ts";
-import { readDirTree, readTextFile, writeTextFile, createFile, createDirectory, deletePath, renamePath } from "./fs.ts";
+import { readDirTree, readFileChunk, readTextFile, writeTextFile, createFile, createDirectory, deletePath, renamePath } from "./fs.ts";
 import {
   gitBlame,
   gitCheckout,
@@ -389,7 +389,9 @@ function windowRpc(w: AppWindow) {
           }
         },
 
-        readFile: async ({ path, encoding }) => await readTextFile(path, encoding),
+        readFile: async ({ path, encoding, force }) => await readTextFile(path, encoding, !!force),
+
+        readFileChunk: async ({ path, offset, length }) => await readFileChunk(path, offset, length),
 
         writeFile: async ({ path, content, encoding, expectedVersion }) => {
           const result = await writeTextFile(path, content, { encoding, expectedVersion });

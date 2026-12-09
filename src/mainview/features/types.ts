@@ -30,14 +30,32 @@ export type ViewFeatureApi = {
   executeCommand(id: string, ...args: unknown[]): void;
   /** Whether a workbench command (built-in, feature or extension) exists. */
   hasCommand(id: string): boolean;
-  /** Open a file in the editor (the file's editor opener, a custom editor or the text editor). */
-  openFile(path: string, options?: { line?: number; character?: number; preview?: boolean; focus?: boolean; beside?: boolean }): Promise<boolean>;
+  /**
+   * Open a file in the editor (the file's editor opener, a custom editor or the text editor).
+   * `viewType`: an editor opener's id, or `"default"` for the text editor. `beside`: in the group to the right (split when there is none).
+   */
+  openFile(
+    path: string,
+    options?: { line?: number; character?: number; preview?: boolean; focus?: boolean; beside?: boolean; viewType?: string },
+  ): Promise<boolean>;
   /** A side-by-side diff of two documents (files, or virtual documents the window can read); the modified side is selected at `selection`. */
   openDiff(original: string, modified: string, options?: { title?: string; preview?: boolean; selection?: TextRange }): Promise<boolean>;
   /** Reload a file's open editors from disk, discarding their unsaved changes (Revert File). */
   revertFile(path: string): Promise<void>;
   /** The file of the active editor (null for terminals, webviews, …). */
   activeFile(): string | null;
+  /** The active editor tab (a file path, or a special tab such as `feature-editor:<opener>:<file>`), if any. */
+  activeEditorPath(): string | null;
+  /** The open folder, if any. */
+  workspaceRoot(): string | null;
+  /** The text of an open document as edited (unsaved changes included); null when the file is not open. */
+  documentText(path: string): string | null;
+  /** An open document's text changed (called on every edit: debounce). */
+  onDocumentChange(listener: (path: string) => void): () => void;
+  /** The active text editor scrolled: the first visible line (0-based) of its document. */
+  onEditorScroll(listener: (path: string, firstLine: number) => void): () => void;
+  /** Files in the workspace changed on disk (paths as the file watcher reports them). */
+  onFilesChanged(listener: (paths: string[]) => void): () => void;
   /** Quick pick; the indexes of the picked items (`null` when cancelled). */
   showQuickPick(
     items: FeaturePickItem[],
@@ -80,7 +98,8 @@ export type FeatureCommand = {
   title: string;
   /** Palette prefix: "View" gives "View: Title". */
   category?: string;
-  run(api: ViewFeatureApi): unknown;
+  /** `arg`: the first argument of the caller (an extension, a menu: often the resource's URI). */
+  run(api: ViewFeatureApi, arg?: unknown): unknown;
   checked?(api: ViewFeatureApi): boolean;
   /** Hidden from the palette when it returns false. */
   enabled?(api: ViewFeatureApi): boolean;
@@ -130,6 +149,23 @@ export type FeatureEditorOpener = {
   title?(path: string): string;
   /** Save (Ctrl+S, "Save" when closing a dirty tab); true when saved. Needed when the editor reports itself dirty (`api.setEditorDirty`). */
   save?(path: string, api: ViewFeatureApi): Promise<boolean>;
+  /** Offered under "Reopen Editor With…" for the files it matches, with this name. */
+  displayName?: string;
+  /**
+   * A view of the file next to its editor (Markdown preview) rather than its editor:
+   * only opened explicitly (`viewType`), it neither replaces nor is replaced by the file's text tab.
+   */
+  companion?: boolean;
+};
+
+/** A button in the title area of an editor group (right of the tabs), for its active tab. */
+export type FeatureEditorAction = {
+  id: string;
+  title: string;
+  icon: FeatureIcon;
+  /** Shown for this tab (a file path, or a special tab such as `feature-editor:<opener>:<file>`)? Keep it cheap. */
+  when(tabPath: string): boolean;
+  run(tabPath: string, api: ViewFeatureApi): unknown;
 };
 
 export type FeatureStatusBarItem = {
@@ -160,6 +196,8 @@ export interface ViewFeature {
   panelTabs?: FeaturePanelTab[];
   explorerSections?: FeatureExplorerSection[];
   editorOpeners?: FeatureEditorOpener[];
+  /** Buttons right of an editor group's tabs (`editor/title` of built-in editors). */
+  editorActions?: FeatureEditorAction[];
   /** CodeMirror extensions added to every text editor (state is per document, like the rest of the editor's extensions). */
   editorExtensions?(path: string, languageId: string, api: ViewFeatureApi): Extension[];
   statusBarItems?: FeatureStatusBarItem[];

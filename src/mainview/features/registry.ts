@@ -6,10 +6,12 @@ import { extensionService } from "../lib/extensions";
 import { api as rpcApi } from "../lib/rpc";
 import { getSettings, onSettingsChange } from "../lib/settings";
 import { notify } from "../lib/toast";
+import { t } from "../lib/i18n";
 import { isDarkTheme, onColorThemeChange, themeColor } from "../lib/theme";
 import { terminalService } from "../lib/terminals";
 import { refreshFeatures } from "./store";
 import type {
+  FeatureEditorAction,
   FeatureEditorOpener,
   FeatureExplorerSection,
   FeaturePanelTab,
@@ -37,6 +39,7 @@ import { localHistoryView } from "./local-history";
 import { menusWalkthroughsView } from "./menus-walkthroughs";
 import { mergeConflictsView } from "./merge-conflicts";
 import { userDataView } from "./user-data";
+import { previewsView } from "./previews";
 
 /**
  * Registry of the window's feature plug-ins (one per area). The shell (App,
@@ -68,14 +71,21 @@ export const viewFeatures: readonly ViewFeature[] = [
   menusWalkthroughsView,
   mergeConflictsView,
   userDataView,
+  previewsView,
 ];
 
 /* ── what the App provides ──────────────────────────────────────────────── */
 
 /** The operations of the workbench features can use; App.tsx sets them once (setFeatureBridge). */
 export type FeatureBridge = {
-  openFile: (path: string, options: { line?: number; character?: number; preview?: boolean; focus?: boolean; beside?: boolean }) => Promise<boolean>;
+  openFile: (
+    path: string,
+    options: { line?: number; character?: number; preview?: boolean; focus?: boolean; beside?: boolean; viewType?: string },
+  ) => Promise<boolean>;
   openDiff: (original: string, modified: string, options: { title?: string; preview?: boolean; selection?: TextRange }) => Promise<boolean>;
+  /** The active tab of the active editor group. */
+  activePath: () => string | null;
+  workspaceRoot: () => string | null;
   showQuickPick: (pick: HostQuickPick) => Promise<number[] | null>;
   showInputBox: (options: HostInputBox) => Promise<string | null>;
   /** Run a workbench command (built-in, feature or extension); false when there is no such command. */
@@ -159,6 +169,16 @@ export function featureApi(area: string): ViewFeatureApi {
     openDiff: async (original, modified, options = {}) => (bridge?.openDiff ? await bridge.openDiff(original, modified, options) : false),
     revertFile: async (path) => await bridge?.revertDocument?.(path),
     activeFile: () => bridge?.activeFile?.() ?? null,
+    activeEditorPath: () => bridge?.activePath() ?? null,
+    workspaceRoot: () => bridge?.workspaceRoot() ?? null,
+    documentText: (path) => extensionService.documentText(path),
+    onDocumentChange: (listener) => extensionService.onDocumentChange(listener),
+    onEditorScroll: (listener) => extensionService.onEditorScroll(listener),
+    onFilesChanged: (listener) => {
+      const onChange = (event: Event) => listener((event as CustomEvent<{ paths?: string[] }>).detail?.paths ?? []);
+      window.addEventListener("lumen:workspace-changed", onChange);
+      return () => window.removeEventListener("lumen:workspace-changed", onChange);
+    },
     showQuickPick: async (items, options = {}) => {
       if (!bridge) return null;
       return await bridge.showQuickPick({
@@ -273,6 +293,60 @@ export function editorOpenerById(id: string): OwnedEditorOpener | null {
   return featureEditorOpeners().find((opener) => opener.id === id) ?? null;
 }
 
+/**
+ * The opener a file opens with: the one `viewType` names (none for "default",
+ * the text editor, or an extension's custom editor), else the first that
+ * matches — unless the group already shows the file in a text editor (the
+ * user reopened it as text: it stays that way until the tab closes).
+ */
+export function resolveEditorOpener(path: string, viewType: string | undefined, hasTextTab: boolean): OwnedEditorOpener | null {
+  if (viewType) return viewType === "default" ? null : editorOpenerById(viewType);
+  if (hasTextTab) return null;
+  const opener = findEditorOpener(path);
+  return opener?.companion ? null : opener;
+}
+
+/** The title of a feature editor tab as its opener names it (restored tabs), or null. */
+export function featureEditorTitle(tabPath: string): string | null {
+  const parsed = parseFeatureEditorTab(tabPath);
+  const opener = parsed ? editorOpenerById(parsed.openerId) : null;
+  return parsed && opener?.title ? opener.title(parsed.path) : null;
+}
+
+/** A tab of an opener that shows a file next to its editor (Markdown preview): not the file's editor. */
+export function isCompanionEditorTab(tabPath: string): boolean {
+  const parsed = parseFeatureEditorTab(tabPath);
+  return !!parsed && !!editorOpenerById(parsed.openerId)?.companion;
+}
+
+/** "Reopen Editor With…" entries of the openers that handle a file. */
+export function reopenWithOpeners(path: string): { id: string; label: string }[] {
+  return featureEditorOpeners()
+    .filter((opener) => opener.displayName && !opener.companion)
+    .filter((opener) => {
+      try {
+        return opener.match(path);
+      } catch {
+        return false;
+      }
+    })
+    .map((opener) => ({ id: opener.id, label: t(opener.displayName!) }));
+}
+
+/** The buttons of features for an editor group's active tab. */
+export function featureEditorActions(tabPath: string): (FeatureEditorAction & { area: string })[] {
+  return viewFeatures
+    .flatMap((feature) => own(feature, feature.editorActions))
+    .filter((action) => {
+      try {
+        return action.when(tabPath);
+      } catch (error) {
+        console.error(`[features] ${action.area}: editor action '${action.id}' failed`, error);
+        return false;
+      }
+    });
+}
+
 /** Palette commands of the features, plus "Show <view>" for their side bar views and panel tabs. */
 export function featureCommands(): Command[] {
   const list: Command[] = [];
@@ -283,7 +357,7 @@ export function featureCommands(): Command[] {
         id: command.id,
         title: command.title,
         category: command.category,
-        run: () => command.run(api),
+        run: (arg) => command.run(api, arg),
         checked: command.checked ? () => command.checked!(api) : undefined,
         enabled: command.enabled ? () => command.enabled!(api) : undefined,
       });

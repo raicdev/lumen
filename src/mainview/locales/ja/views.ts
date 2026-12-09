@@ -194,6 +194,20 @@ export const views: Record<string, string> = {
   "Unverified breakpoint": "未確認のブレークポイント",
   "Remove Breakpoint": "ブレークポイントの削除",
 
+  // Preview editors (features/previews): image preview, binary files, Markdown preview
+  "Image Preview": "画像プレビュー",
+  "Whole Image": "画像全体",
+  "Whole Image ({0}%)": "画像全体 ({0}%)",
+  "Select zoom level": "ズーム レベルの選択",
+  "The image is too large to display ({0}).": "画像が大きすぎるため表示できません ({0})。",
+  "The image could not be loaded: {0}": "画像を読み込めませんでした: {0}",
+  "The image could not be displayed.": "画像を表示できませんでした。",
+  "The file is not displayed in the text editor because it is either binary or uses an unsupported text encoding.":
+    "このファイルはバイナリか、サポートされていないテキスト エンコードを使用しているため、テキスト エディターに表示されません。",
+  "Open Anyway": "このまま開く",
+  "Preview {0}": "プレビュー {0}",
+  "Open Preview to the Side (Ctrl+K V)": "プレビューを横に表示 (Ctrl+K V)",
+
   // ExtensionTreeView
   "More Actions…": "その他の操作…",
   "There is no data provider registered that can provide view data.": "ビュー データを提供できるデータ プロバイダーが登録されていません。",

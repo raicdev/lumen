@@ -173,6 +173,8 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   { key: "Ctrl+Shift+L", command: "editor.action.selectHighlights", when: "editor" },
   { key: "Ctrl+H", command: "editor.action.startFindReplaceAction", when: "editor" },
   { key: "Ctrl+Shift+\\", command: "editor.action.jumpToBracket", when: "editor" },
+  { key: "Ctrl+Shift+V", command: "markdown.showPreview", whenExpr: "editorLangId == markdown" },
+  { key: "Ctrl+K V", command: "markdown.showPreviewToSide", whenExpr: "editorLangId == markdown" },
 ];
 
 /** Resolve `Ctrl+K Ctrl+S` style bindings into a lookup keyed by the full sequence. */

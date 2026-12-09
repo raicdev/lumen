@@ -271,6 +271,12 @@ export const commands: Record<string, string> = {
   "Rename…": "名前の変更…",
   "Reopen Closed Editor": "閉じたエディターを再度開く",
   "Reopen Editor With…": "エディターを選択して再度開く…",
+  "Reopen Editor With Text Editor": "テキスト エディターでエディターを再度開く",
+  // Markdown preview
+  Markdown: "Markdown",
+  "Open Preview": "プレビューを開く",
+  "Open Preview to the Side": "プレビューを横に表示",
+  "Show Source": "ソースの表示",
   "Replace All": "すべて置換",
   "Reset Editor Group Sizes": "エディター グループのサイズをリセット",
   "Reset Welcome Page Walkthrough Progress": "ようこそページのチュートリアルの進行状況をリセット",

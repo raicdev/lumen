@@ -50,6 +50,13 @@ export type OpenFileResult = {
   version?: string;
 };
 
+/** Part of a file's bytes (base64) with the whole file's size and version (`readFileChunk`). */
+export type FileChunk = {
+  data: string;
+  size: number;
+  version: string;
+};
+
 export type Diagnostic = {
   path: string;
   message: string;
@@ -312,8 +319,15 @@ export type LumenRPC = {
         response: { entries: FileEntry[]; error?: string };
       };
       readFile: {
-        params: { path: string; encoding?: string };
-        response: OpenFileResult | { error: string };
+        /** `force`: read a binary file as text anyway ("Open Anyway"). */
+        params: { path: string; encoding?: string; force?: boolean };
+        /** `binary`: not a text file (the window shows its binary editor instead). */
+        response: OpenFileResult | { error: string; binary?: boolean };
+      };
+      /** Bytes of a file (images and other binary content), at most 4 MB per call. */
+      readFileChunk: {
+        params: { path: string; offset?: number; length?: number };
+        response: FileChunk | { error: string };
       };
       writeFile: {
         params: { path: string; content: string; encoding?: string; expectedVersion?: string };

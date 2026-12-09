@@ -1,11 +1,11 @@
 import { isUtf8 } from "buffer";
 import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, renameSync, rmSync, readFileSync, type Stats } from "fs";
-import { mkdir, readFile, writeFile } from "fs/promises";
+import { mkdir, open, readFile, writeFile } from "fs/promises";
 import { join, basename, dirname, extname, relative } from "path";
 import { encodingLabel } from "../shared/encodings.ts";
 import { compileExcludes, type GlobExcludes } from "../shared/file-settings.ts";
 import { buildMatcher, replaceText } from "../shared/search-replace.ts";
-import type { FileEntry, OpenFileResult, SearchOptions } from "../shared/types.ts";
+import type { FileChunk, FileEntry, OpenFileResult, SearchOptions } from "../shared/types.ts";
 import { decodeBytes, detectBom, encodeText, normalizeEncoding } from "./exthost/features/workspace-misc/encoding.ts";
 import { detectLanguage, firstLineOf } from "./language.ts";
 
@@ -191,18 +191,22 @@ export function readDirTree(dirPath: string, depth = 3, unfiltered = false): Fil
   return entries;
 }
 
-/** Read a text file, detecting its encoding unless one is given ("Reopen with Encoding"). */
-export async function readTextFile(filePath: string, encoding?: string): Promise<OpenFileResult | { error: string }> {
+/**
+ * Read a text file, detecting its encoding unless one is given ("Reopen with Encoding").
+ * Binary files are refused (`binary: true`: the window shows its binary editor) unless
+ * `force` is set ("Open Anyway").
+ */
+export async function readTextFile(filePath: string, encoding?: string, force = false): Promise<OpenFileResult | { error: string; binary?: boolean }> {
   try {
     if (!existsSync(filePath)) return { error: "File not found" };
-    if (!isProbablyText(filePath)) return { error: "Binary or unsupported file type" };
+    if (!force && !isProbablyText(filePath)) return { error: "Binary or unsupported file type", binary: true };
 
     const stats = statSync(filePath);
     if (stats.size > 5 * 1024 * 1024) return { error: "File too large (>5MB)" };
 
     const bytes = await readFile(filePath);
     const chosen = normalizeEncoding(encoding) ?? detectEncoding(bytes);
-    if (!encoding && looksBinary(bytes, chosen)) return { error: "Binary or unsupported file type" };
+    if (!encoding && !force && looksBinary(bytes, chosen)) return { error: "Binary or unsupported file type", binary: true };
     const content = decodeBytes(bytes, chosen);
     return {
       path: filePath,
@@ -213,6 +217,33 @@ export async function readTextFile(filePath: string, encoding?: string): Promise
     };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Failed to read file" };
+  }
+}
+
+/** The most bytes one `readFileChunk` returns (base64 over the bridge: keep messages moderate). */
+export const MAX_FILE_CHUNK = 4 * 1024 * 1024;
+
+/**
+ * Up to `length` bytes of a file from `offset`, base64-encoded, with the file's
+ * size and version (images and other binary content the window shows; it reads
+ * big files in several chunks).
+ */
+export async function readFileChunk(filePath: string, offset = 0, length = MAX_FILE_CHUNK): Promise<FileChunk | { error: string }> {
+  let handle: Awaited<ReturnType<typeof open>> | null = null;
+  try {
+    handle = await open(filePath, "r");
+    const stats = await handle.stat();
+    if (!stats.isFile()) return { error: "Not a file" };
+    const start = Math.max(0, Math.floor(offset));
+    const count = Math.max(0, Math.min(Math.floor(length), MAX_FILE_CHUNK, stats.size - start));
+    const buffer = Buffer.alloc(count);
+    const { bytesRead } = count ? await handle.read(buffer, 0, count, start) : { bytesRead: 0 };
+    return { data: buffer.subarray(0, bytesRead).toString("base64"), size: stats.size, version: fileVersion(stats) };
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    return { error: code === "ENOENT" ? "File not found" : e instanceof Error ? e.message : "Failed to read file" };
+  } finally {
+    await handle?.close().catch(() => undefined);
   }
 }
 

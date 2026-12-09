@@ -1,0 +1,398 @@
+/* Styles of the "previews" area: image preview, binary editor, Markdown preview, editor title buttons. */
+
+/* ── editor title buttons (right of a group's tabs) ── */
+
+.editor-group > .editor-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  height: calc(var(--tabs-h) - 1px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  background: var(--vscode-editorGroupHeader-tabsBackground);
+}
+
+/* The last tabs scroll clear of the buttons. */
+.editor-group:has(> .editor-actions[data-count="1"]) > .tabs {
+  padding-right: 40px;
+}
+
+.editor-group:has(> .editor-actions[data-count="2"]) > .tabs {
+  padding-right: 68px;
+}
+
+.editor-group:has(> .editor-actions[data-count="3"]) > .tabs {
+  padding-right: 96px;
+}
+
+.editor-action {
+  width: 26px;
+  height: 26px;
+}
+
+/* ── messages (binary files, errors) ── */
+
+.preview-message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: var(--text);
+  font-size: 13px;
+  user-select: text;
+}
+
+.preview-message p {
+  margin: 0;
+  max-width: 560px;
+}
+
+.preview-message .muted,
+.preview-message.muted {
+  color: var(--text-dim);
+}
+
+.preview-message-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+}
+
+.preview-message-button:hover {
+  text-decoration: underline;
+}
+
+/* ── image preview ── */
+
+.image-preview-editor {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--vscode-editor-background);
+}
+
+.image-preview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  outline: none;
+}
+
+/* margin: auto centres the image while it fits, and keeps it scrollable when it does not. */
+.image-preview-image {
+  margin: auto;
+  flex: none;
+  display: block;
+  /* The checkerboard shows through transparent pixels. */
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%), linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%);
+  background-position:
+    0 0,
+    8px 8px;
+  background-size: 16px 16px;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.image-preview-image.unsized {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.image-preview-image.zoom-in {
+  cursor: zoom-in;
+}
+
+.image-preview.pixelated .image-preview-image {
+  image-rendering: pixelated;
+}
+
+.image-preview-status {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background);
+  box-shadow: 0 1px 4px var(--vscode-widget-shadow);
+  color: var(--vscode-editorWidget-foreground, var(--text));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+}
+
+.image-preview-zoom {
+  padding: 0 2px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+
+.image-preview-zoom:hover {
+  background: var(--bg-hover);
+}
+
+/* ── Markdown preview (VS Code's markdown.css, following the theme) ── */
+
+.markdown-preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-editor-foreground, var(--text));
+}
+
+.markdown-preview-body {
+  position: relative;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 26px 48px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.6;
+  word-wrap: break-word;
+  user-select: text;
+}
+
+.markdown-preview-body > .md-block:first-child > :first-child {
+  margin-top: 16px;
+}
+
+.markdown-preview-body p,
+.markdown-preview-body ul,
+.markdown-preview-body ol,
+.markdown-preview-body dl,
+.markdown-preview-body table,
+.markdown-preview-body pre,
+.markdown-preview-body blockquote,
+.markdown-preview-body details,
+.markdown-preview-body figure {
+  margin: 0 0 16px;
+}
+
+.markdown-preview-body h1,
+.markdown-preview-body h2,
+.markdown-preview-body h3,
+.markdown-preview-body h4,
+.markdown-preview-body h5,
+.markdown-preview-body h6 {
+  margin: 24px 0 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.markdown-preview-body h1 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--vscode-textSeparator-foreground);
+  font-size: 2em;
+}
+
+.markdown-preview-body h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--vscode-textSeparator-foreground);
+  font-size: 1.5em;
+}
+
+.markdown-preview-body h3 {
+  font-size: 1.25em;
+}
+
+.markdown-preview-body h4 {
+  font-size: 1em;
+}
+
+.markdown-preview-body h5 {
+  font-size: 0.875em;
+}
+
+.markdown-preview-body h6 {
+  font-size: 0.85em;
+  color: var(--text-dim);
+}
+
+.markdown-preview-body a[data-href] {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.markdown-preview-body a[data-href]:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  text-decoration: underline;
+}
+
+.markdown-preview-body ul,
+.markdown-preview-body ol {
+  padding-left: 2em;
+}
+
+.markdown-preview-body li + li,
+.markdown-preview-body li > ul,
+.markdown-preview-body li > ol {
+  margin-top: 0.25em;
+}
+
+.markdown-preview-body li > ul,
+.markdown-preview-body li > ol,
+.markdown-preview-body li > p {
+  margin-bottom: 0;
+}
+
+/* Task lists. */
+.markdown-preview-body li:has(> input[type="checkbox"]:first-child) {
+  list-style: none;
+}
+
+.markdown-preview-body li > input[type="checkbox"]:first-child {
+  margin: 0 0.35em 0.2em -1.4em;
+  vertical-align: middle;
+}
+
+.markdown-preview-body blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0 16px;
+  border-left: 5px solid var(--vscode-textBlockQuote-border);
+  background: var(--vscode-textBlockQuote-background);
+}
+
+.markdown-preview-body blockquote > :first-child {
+  margin-top: 0;
+}
+
+.markdown-preview-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-preview-body code,
+.markdown-preview-body kbd,
+.markdown-preview-body samp,
+.markdown-preview-body tt {
+  font-family: var(--vscode-editor-font-family, var(--font-mono));
+  font-size: 1em;
+}
+
+.markdown-preview-body :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--vscode-textPreformat-background, var(--vscode-textCodeBlock-background));
+  color: var(--vscode-textPreformat-foreground);
+  font-size: 0.9em;
+}
+
+.markdown-preview-body pre {
+  padding: 16px;
+  overflow: auto;
+  border-radius: 3px;
+  background: var(--vscode-textCodeBlock-background);
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.markdown-preview-body pre > code {
+  display: block;
+  font-size: 13px;
+  color: var(--vscode-editor-foreground, var(--text));
+}
+
+.markdown-preview-body kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--vscode-widget-border, var(--border));
+  border-radius: 3px;
+  background: var(--vscode-keybindingLabel-background, transparent);
+  font-size: 0.85em;
+}
+
+.markdown-preview-body hr {
+  height: 2px;
+  margin: 24px 0;
+  border: 0;
+  background: var(--vscode-textSeparator-foreground);
+}
+
+.markdown-preview-body table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+}
+
+.markdown-preview-body th,
+.markdown-preview-body td {
+  padding: 5px 10px;
+  border: 1px solid var(--vscode-textSeparator-foreground);
+}
+
+.markdown-preview-body th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.markdown-preview-body th[align="center"],
+.markdown-preview-body td[align="center"] {
+  text-align: center;
+}
+
+.markdown-preview-body th[align="right"],
+.markdown-preview-body td[align="right"] {
+  text-align: right;
+}
+
+.markdown-preview-body tbody tr:nth-child(2n) {
+  background: color-mix(in srgb, var(--vscode-textCodeBlock-background) 50%, transparent);
+}
+
+.markdown-preview-body img {
+  max-width: 100%;
+  max-height: 100vh;
+}
+
+.markdown-preview-body [align="center"] {
+  text-align: center;
+}
+
+.markdown-preview-body [align="right"] {
+  text-align: right;
+}
+
+.markdown-preview-body mark {
+  padding: 0 2px;
+  background: var(--vscode-editor-findMatchHighlightBackground, #ea5c0055);
+  color: inherit;
+}
+
+.markdown-preview-body details > summary {
+  cursor: pointer;
+}
+
+.markdown-preview-body dt {
+  font-weight: 600;
+}
+
+.markdown-preview-body dd {
+  margin: 0 0 8px 16px;
+}
+
+.markdown-preview-body ::selection {
+  background: var(--vscode-editor-selectionBackground);
+}
