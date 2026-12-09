@@ -1,4 +1,4 @@
-import { StateEffect, StateField, type Extension } from "@codemirror/state";
+import { StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { foldService } from "@codemirror/language";
 import type { HostFoldingRange } from "../../shared/extensions";
@@ -23,6 +23,11 @@ const foldingRangesField = StateField.define<HostFoldingRange[] | null>({
     return tr.docChanged ? null : value;
   },
 });
+
+/** The folding ranges the extension provider gave for the document (null: none, or out of date). */
+export function extensionFoldingRanges(state: EditorState): readonly HostFoldingRange[] | null {
+  return state.field(foldingRangesField, false) ?? null;
+}
 
 /**
  * A fold service over the cached ranges: a range start..end (0-based lines)

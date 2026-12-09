@@ -95,6 +95,8 @@ import { codeLensExtension } from "./ext-code-lens";
 import { colorProviderExtension } from "./ext-colors";
 import { buildExtensionDecorations, extensionDecorationsField, setExtensionDecorations } from "./ext-decorations";
 import { foldingExtension } from "./ext-folding";
+import { bracketPairsExtension } from "./bracket-colors";
+import { stickyScrollExtension } from "./sticky-scroll";
 import { clearExtensionHighlights, extensionHighlightsField, showExtensionHighlights } from "./ext-highlights";
 import { inlayHintsExtension } from "./ext-inlay-hints";
 import { inlineCompletionExtension } from "./ext-inline-completion";
@@ -387,6 +389,8 @@ function settingsExtensions(s: Settings, path?: string | null): Extension[] {
           },
         })
       : [],
+    bracketPairsExtension({ colorize: s["editor.bracketPairColorization.enabled"], guides: s["editor.guides.bracketPairs"] }),
+    stickyScrollExtension(s["editor.stickyScroll.enabled"], s["editor.stickyScroll.maxLineCount"]),
     s["editor.minimap.enabled"]
       ? showMinimap.compute(["doc"], () => ({
           create: () => ({ dom: document.createElement("div") }),

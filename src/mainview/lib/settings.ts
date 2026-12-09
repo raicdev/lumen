@@ -18,6 +18,13 @@ export type Settings = {
   "editor.renderWhitespace": "none" | "all";
   "editor.minimap.enabled": boolean;
   "editor.guides.indentation": boolean;
+  /** Bracket pair guides: "true" for every pair, "active" for the pair around the cursor only. */
+  "editor.guides.bracketPairs": "true" | "active" | "false";
+  /** Color (), [] and {} by nesting level. */
+  "editor.bracketPairColorization.enabled": boolean;
+  /** Keep the headers of the scopes around the top of the editor at its top while scrolling. */
+  "editor.stickyScroll.enabled": boolean;
+  "editor.stickyScroll.maxLineCount": number;
   "editor.cursorBlinking": boolean;
   "editor.autoClosingBrackets": boolean;
   "editor.renderLineHighlight": boolean;
@@ -91,6 +98,10 @@ export const DEFAULT_SETTINGS: Settings = {
   "editor.renderWhitespace": "none",
   "editor.minimap.enabled": true,
   "editor.guides.indentation": true,
+  "editor.guides.bracketPairs": "false",
+  "editor.bracketPairColorization.enabled": true,
+  "editor.stickyScroll.enabled": true,
+  "editor.stickyScroll.maxLineCount": 5,
   "editor.cursorBlinking": true,
   "editor.autoClosingBrackets": true,
   "editor.renderLineHighlight": true,
@@ -163,6 +174,33 @@ export const SETTINGS_SCHEMA: SchemaEntry[] = [
   },
   { key: "editor.minimap.enabled", category: "Text Editor", label: "Minimap", description: "Controls whether the minimap is shown." },
   { key: "editor.guides.indentation", category: "Text Editor", label: "Indentation Guides", description: "Controls whether the editor renders indent guides." },
+  {
+    key: "editor.guides.bracketPairs",
+    category: "Text Editor",
+    label: "Bracket Pair Guides",
+    description: "Controls whether bracket pair guides are enabled or not (active: only for the active bracket pair).",
+    options: ["true", "active", "false"],
+  },
+  {
+    key: "editor.bracketPairColorization.enabled",
+    category: "Text Editor",
+    label: "Bracket Pair Colorization",
+    description: "Controls whether bracket pair colorization is enabled or not.",
+  },
+  {
+    key: "editor.stickyScroll.enabled",
+    category: "Text Editor",
+    label: "Sticky Scroll",
+    description: "Shows the nested current scopes during the scroll at the top of the editor.",
+  },
+  {
+    key: "editor.stickyScroll.maxLineCount",
+    category: "Text Editor",
+    label: "Sticky Scroll Max Line Count",
+    description: "Defines the maximum number of sticky lines to show.",
+    min: 1,
+    max: 20,
+  },
   { key: "editor.cursorBlinking", category: "Text Editor", label: "Cursor Blinking", description: "Controls whether the cursor blinks." },
   { key: "editor.autoClosingBrackets", category: "Text Editor", label: "Auto Closing Brackets", description: "Automatically close brackets and quotes." },
   { key: "editor.renderLineHighlight", category: "Text Editor", label: "Render Line Highlight", description: "Highlight the line of the cursor." },
