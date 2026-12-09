@@ -153,6 +153,16 @@ export const COLOR_DEFAULTS: Record<string, [string, string]> = {
   "diffEditor.removedLineBackground": ["#f8514926", "#ff000033"],
   "diffEditor.insertedTextBackground": ["#2ea0434d", "#9ccc2c40"],
   "diffEditor.removedTextBackground": ["#f851494d", "#ff000033"],
+  /* merge conflicts (VS Code's colors) */
+  "merge.currentHeaderBackground": ["#40c8ae80", "#40c8ae80"],
+  "merge.currentContentBackground": ["#40c8ae33", "#40c8ae33"],
+  "merge.incomingHeaderBackground": ["#40a6ff80", "#40a6ff80"],
+  "merge.incomingContentBackground": ["#40a6ff33", "#40a6ff33"],
+  "merge.commonHeaderBackground": ["#60606066", "#60606066"],
+  "merge.commonContentBackground": ["#60606029", "#60606029"],
+  "editorOverviewRuler.currentContentForeground": ["@merge.currentHeaderBackground", "@merge.currentHeaderBackground"],
+  "editorOverviewRuler.incomingContentForeground": ["@merge.incomingHeaderBackground", "@merge.incomingHeaderBackground"],
+  "editorOverviewRuler.commonContentForeground": ["@merge.commonHeaderBackground", "@merge.commonHeaderBackground"],
 
   /* tabs */
   "tab.activeBackground": ["#ffffff12", "#0000000d"],
