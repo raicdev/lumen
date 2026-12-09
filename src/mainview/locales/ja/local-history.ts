@@ -47,6 +47,6 @@ export const localHistory: Record<string, string> = {
   "A save within this many seconds of the last entry from the same source replaces that entry instead of adding one.":
     "同じソースの最後のエントリからこの秒数以内に保存すると、エントリを追加せずにそのエントリを置き換えます。",
   "Local History: Exclude": "ローカル履歴: 除外",
-  "Glob patterns of files to leave out of the local history, separated by commas (for example **/node_modules/**, *.log).":
-    "ローカル履歴に含めないファイルの glob パターンです。コンマで区切って指定します (例: **/node_modules/**, *.log)。",
+  "Glob patterns of files to leave out of the local history (for example **/node_modules/** or **/*.log).":
+    "ローカル履歴に含めないファイルの glob パターンです (例: **/node_modules/**、**/*.log)。",
 };

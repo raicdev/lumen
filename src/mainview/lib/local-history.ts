@@ -54,7 +54,7 @@ export function localHistoryLimits(): LocalHistoryLimits {
 
 export const localHistoryEnabled = (): boolean => getSettings()["workbench.localHistory.enabled"];
 
-/** The patterns of `workbench.localHistory.exclude` (a comma / line separated list). */
+/** The patterns of `workbench.localHistory.exclude`: a glob map, also a list or comma / line separated text. */
 export function excludePatterns(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string" && !!item.trim()).map((item) => item.trim());
   if (value && typeof value === "object")

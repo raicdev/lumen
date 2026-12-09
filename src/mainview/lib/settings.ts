@@ -60,8 +60,8 @@ export type Settings = {
   "workbench.localHistory.maxFileSize": number;
   /** Seconds within which a save replaces the last entry instead of adding one. */
   "workbench.localHistory.mergeWindow": number;
-  /** Glob patterns of files that are not recorded, separated by commas or new lines. */
-  "workbench.localHistory.exclude": string;
+  /** Glob → true: files that are not recorded. */
+  "workbench.localHistory.exclude": Record<string, boolean>;
   "explorer.autoReveal": boolean;
   "breadcrumbs.enabled": boolean;
   "workbench.statusBar.visible": boolean;
@@ -151,7 +151,7 @@ export const DEFAULT_SETTINGS: Settings = {
   "workbench.localHistory.maxFileEntries": 50,
   "workbench.localHistory.maxFileSize": 256,
   "workbench.localHistory.mergeWindow": 10,
-  "workbench.localHistory.exclude": "",
+  "workbench.localHistory.exclude": {},
   "explorer.autoReveal": true,
   "breadcrumbs.enabled": true,
   "workbench.statusBar.visible": true,
@@ -342,7 +342,8 @@ export const SETTINGS_SCHEMA: SchemaEntry[] = [
     key: "workbench.localHistory.exclude",
     category: "Workbench",
     label: "Local History: Exclude",
-    description: "Glob patterns of files to leave out of the local history, separated by commas (for example **/node_modules/**, *.log).",
+    description: "Glob patterns of files to leave out of the local history (for example **/node_modules/** or **/*.log).",
+    control: "patterns",
   },
   { key: "explorer.autoReveal", category: "Workbench", label: "Explorer: Auto Reveal", description: "Reveal and select the active file in the explorer." },
   { key: "breadcrumbs.enabled", category: "Workbench", label: "Breadcrumbs", description: "Show breadcrumbs above the editor." },
