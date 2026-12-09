@@ -249,6 +249,7 @@ test("VS Code settings: what Lumen knows is imported, with VS Code values mapped
     "workbench.colorTheme": "Lumen Light",
     "workbench.iconTheme": "",
     "terminal.integrated.defaultProfile": "gitbash",
+    "editor.bracketPairColorization.enabled": true,
   });
   assert.deepEqual(result.model.languages, {
     python: { "editor.tabSize": 4 },
@@ -256,10 +257,9 @@ test("VS Code settings: what Lumen knows is imported, with VS Code values mapped
     typescript: { "editor.formatOnSave": true },
   });
   assert.deepEqual(result.model.other, { "prettier.singleQuote": true });
-  assert.equal(result.imported, 15);
+  assert.equal(result.imported, 16);
   assert.deepEqual(result.skipped.sort(), [
     "[python] editor.defaultFormatter",
-    "editor.bracketPairColorization.enabled",
     "editor.fontSize.typo",
     "telemetry.telemetryLevel",
     "terminal.integrated.defaultProfile.linux",
@@ -395,4 +395,14 @@ test("VS Code installs are found with their settings, keybindings and extensions
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("editor.guides.bracketPairs: VS Code's booleans are read as Lumen's strings", () => {
+  const parsed = parseSettingsJson('{ "editor.guides.bracketPairs": true, "[go]": { "editor.guides.bracketPairs": false } }', REGISTRY);
+  assert.ok(parsed.ok);
+  assert.equal(parsed.model.user["editor.guides.bracketPairs"], "true");
+  assert.equal(parsed.model.languages.go?.["editor.guides.bracketPairs"], "false");
+  const imported = importVsCodeSettings('{ "editor.guides.bracketPairs": true }', REGISTRY, { platform: "win32", extensionKeys: new Set() });
+  assert.ok(imported.ok);
+  assert.equal(imported.model.user["editor.guides.bracketPairs"], "true");
 });

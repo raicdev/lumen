@@ -88,7 +88,8 @@ export function parseSettingsJson(text: string, registry: SettingsRegistry): Par
         problems.push({ kind: "invalid-section", key });
         continue;
       }
-      for (const [setting, settingValue] of Object.entries(value)) {
+      for (const [setting, raw] of Object.entries(value)) {
+        const settingValue = normalizeValue(setting, raw);
         if (!Object.hasOwn(registry.defaults, setting)) {
           problems.push({ kind: "not-per-language", key: setting, language: languages.join(", ") });
           continue;
@@ -102,7 +103,8 @@ export function parseSettingsJson(text: string, registry: SettingsRegistry): Par
       continue;
     }
     if (Object.hasOwn(registry.defaults, key)) {
-      if (isValidBuiltInValue(registry, key, value)) model.user[key] = value;
+      const normalized = normalizeValue(key, value);
+      if (isValidBuiltInValue(registry, key, normalized)) model.user[key] = normalized;
       else problems.push({ kind: "invalid-value", key });
       continue;
     }
@@ -423,7 +425,18 @@ const VALUE_MAPS: Record<string, (value: unknown) => unknown> = {
   },
   "workbench.iconTheme": (value) => (value === null || value === "vs-seti" || value === "vs-minimal" ? "" : value),
   "workbench.productIconTheme": (value) => (value === "Default" ? "" : value),
+  "editor.guides.bracketPairs": bracketPairGuides,
 };
+
+/** Values VS Code also accepts in settings.json, in Lumen's spelling. */
+function normalizeValue(key: string, value: unknown): unknown {
+  return key === "editor.guides.bracketPairs" ? bracketPairGuides(value) : value;
+}
+
+/** VS Code's editor.guides.bracketPairs is true / false / "active"; Lumen stores the strings "true" / "false" / "active". */
+function bracketPairGuides(value: unknown): unknown {
+  return typeof value === "boolean" ? String(value) : value;
+}
 
 /** Built-in settings that are about Lumen itself, not taken from VS Code. */
 const NOT_IMPORTED = new Set(["update.mode", "update.channel", "locale"]);

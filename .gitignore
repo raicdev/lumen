@@ -6,3 +6,4 @@ artifacts/
 *.log
 .DS_Store
 Thumbs.db
+!test/fixtures/**/node_modules/
