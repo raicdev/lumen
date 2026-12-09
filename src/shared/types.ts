@@ -524,6 +524,11 @@ export type LumenRPC = {
         params: Record<string, never>;
         response: { maximized: boolean };
       };
+      /** Zoom the whole window (window.zoomLevel); `ok` false where the shell cannot (the view zooms with CSS then). */
+      windowSetZoom: {
+        params: { factor: number };
+        response: { ok: boolean };
+      };
       showInFolder: {
         params: { path: string };
         response: { ok: boolean };

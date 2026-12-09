@@ -258,6 +258,8 @@ class AppWindow {
       frame: false,
       // Matches --bg in styles/core/tokens.css so the window never flashes white on open.
       backgroundColor: "#111113",
+      // window.zoomLevel zooms the window (windowSetZoom); WebView2's own Ctrl+wheel zoom would bypass it.
+      zoomControl: false,
       // Unsaved-changes protection: the shell asks before the window goes away.
       closeGuard: async () => {
         if (!this.dirty) return true;
@@ -544,6 +546,8 @@ function windowRpc(w: AppWindow) {
         windowIsMaximized: () => ({
           maximized: w.window.isMaximized(),
         }),
+
+        windowSetZoom: ({ factor }) => ({ ok: w.window.setZoomFactor(factor) }),
 
         showInFolder: ({ path }) => {
           shell.showItemInFolder(path);

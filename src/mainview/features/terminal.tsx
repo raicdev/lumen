@@ -1,5 +1,6 @@
 import { EXTENSION_PROFILE_PREFIX, terminalService, type TerminalEvent, type TerminalIcon } from "../lib/terminals";
 import { showContextMenu } from "../lib/context-menu";
+import { hideTerminalFind, showTerminalFind, terminalFindState, terminalFindStep } from "../lib/terminal-find";
 import type { ViewFeature, ViewFeatureApi } from "./types";
 import type {
   CreateTerminalRequest,
@@ -302,6 +303,50 @@ export const terminalView: ViewFeature = {
         const id = terminalService.create({ profileId: profile.id });
         // The host asks the workbench to show the panel with this terminal (its terminalShow request).
         await api.requestHost("show", [id]).catch(() => {});
+      },
+    },
+    // Find in the terminal (lib/terminal-find.ts): the focused terminal, else the last focused / active one.
+    {
+      id: "workbench.action.terminal.focusFind",
+      title: "Focus Find",
+      category: "Terminal",
+      enabled: () => terminalService.focusedOrActive() !== null,
+      run() {
+        const id = terminalService.focusedOrActive();
+        if (id) showTerminalFind(id);
+      },
+    },
+    {
+      id: "workbench.action.terminal.findNext",
+      title: "Find Next",
+      category: "Terminal",
+      enabled: () => terminalService.focusedOrActive() !== null,
+      run() {
+        const id = terminalService.focusedOrActive();
+        if (id) terminalFindStep(id, "next");
+      },
+    },
+    {
+      id: "workbench.action.terminal.findPrevious",
+      title: "Find Previous",
+      category: "Terminal",
+      enabled: () => terminalService.focusedOrActive() !== null,
+      run() {
+        const id = terminalService.focusedOrActive();
+        if (id) terminalFindStep(id, "previous");
+      },
+    },
+    {
+      id: "workbench.action.terminal.hideFind",
+      title: "Hide Find",
+      category: "Terminal",
+      enabled: () => {
+        const id = terminalService.focusedOrActive();
+        return id !== null && terminalFindState(id).visible;
+      },
+      run() {
+        const id = terminalService.focusedOrActive();
+        if (id) hideTerminalFind(id);
       },
     },
     {

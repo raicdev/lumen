@@ -210,4 +210,13 @@ export const views: Record<string, string> = {
   "Load More Commits": "さらにコミットを読み込む",
   "Not Committed Yet": "まだコミットされていません",
   "{0}, {1}": "{0}、{1}",
+
+  // Find in the terminal, terminal links, window zoom
+  "No results": "結果なし",
+  "{0} of {1}": "{1} 件中 {0} 件",
+  "Previous Match (Shift+Enter)": "前の一致項目 (Shift+Enter)",
+  "Next Match (Enter)": "次の一致項目 (Enter)",
+  "Close (Escape)": "閉じる (Escape)",
+  "Follow link (ctrl + click)": "リンクに移動 (ctrl + クリック)",
+  "Window Zoom: {0}% (click to reset)": "ウィンドウのズーム: {0}% (クリックしてリセット)",
 };

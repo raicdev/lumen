@@ -76,6 +76,8 @@ export type Settings = {
   "update.channel": "stable" | "beta";
   /** Display language of the window and of extensions; auto follows the system. Applies after a reload. */
   locale: LocaleSetting;
+  /** Zoom of the whole window: 0 is 100%, each level ±20% (factor 1.2^level), fractions allowed (lib/window-zoom.ts). */
+  "window.zoomLevel": number;
 };
 
 export type SettingKey = keyof Settings;
@@ -128,6 +130,7 @@ export const DEFAULT_SETTINGS: Settings = {
   "update.mode": "default",
   "update.channel": "stable",
   locale: "auto",
+  "window.zoomLevel": 0,
 };
 
 type SchemaEntry = {
@@ -322,6 +325,15 @@ export const SETTINGS_SCHEMA: SchemaEntry[] = [
     description:
       "The language of Lumen and of extensions that are translated. auto: the language of the system. Takes effect after the window reloads. Also: Configure Display Language.",
     options: ["auto", "en", "ja"],
+  },
+  {
+    key: "window.zoomLevel",
+    category: "Window",
+    label: "Zoom Level",
+    description:
+      "Adjust the zoom level of all windows. Each increment above 0 (e.g. 1) or below (e.g. -1) represents zooming 20% larger or smaller. You can also enter decimals to adjust the zoom level with a finer granularity.",
+    min: -8,
+    max: 8,
   },
 ];
 

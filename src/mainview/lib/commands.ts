@@ -64,6 +64,12 @@ export const TERMINAL_PASSTHROUGH = new Set([
   "workbench.action.debug.stepOver",
   "workbench.action.debug.stepInto",
   "workbench.action.debug.stepOut",
+  "workbench.action.zoomIn",
+  "workbench.action.zoomOut",
+  "workbench.action.zoomReset",
+  "workbench.action.terminal.focusFind",
+  "workbench.action.terminal.findNext",
+  "workbench.action.terminal.findPrevious",
 ]);
 
 export const DEFAULT_KEYBINDINGS: Keybinding[] = [
@@ -110,6 +116,9 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   { key: "Ctrl+Shift+5", command: "workbench.action.terminal.split", when: "terminal" },
   { key: "Ctrl+PageDown", command: "workbench.action.terminal.focusNext", when: "terminal" },
   { key: "Ctrl+PageUp", command: "workbench.action.terminal.focusPrevious", when: "terminal" },
+  { key: "Ctrl+F", command: "workbench.action.terminal.focusFind", when: "terminal" },
+  { key: "F3", command: "workbench.action.terminal.findNext", when: "terminal" },
+  { key: "Shift+F3", command: "workbench.action.terminal.findPrevious", when: "terminal" },
   { key: "Ctrl+Shift+E", command: "workbench.view.explorer" },
   { key: "Ctrl+Shift+F", command: "workbench.view.search" },
   { key: "Ctrl+Shift+H", command: "workbench.action.replaceInFiles" },
@@ -131,6 +140,13 @@ export const DEFAULT_KEYBINDINGS: Keybinding[] = [
   { key: "Ctrl+,", command: "workbench.action.openSettings" },
   { key: "Ctrl+K Ctrl+S", command: "workbench.action.openGlobalKeybindings" },
   { key: "Ctrl+K Ctrl+T", command: "workbench.action.selectTheme" },
+  // Window zoom; Ctrl+numpad plus / minus give Ctrl+= / Ctrl+- (keyFromEvent). Ctrl+Shift+; is Ctrl++ on Japanese keyboards.
+  { key: "Ctrl+=", command: "workbench.action.zoomIn" },
+  { key: "Ctrl+Shift+=", command: "workbench.action.zoomIn" },
+  { key: "Ctrl+Shift+;", command: "workbench.action.zoomIn" },
+  { key: "Ctrl+-", command: "workbench.action.zoomOut" },
+  { key: "Ctrl+Shift+-", command: "workbench.action.zoomOut" },
+  { key: "Ctrl+NumPad0", command: "workbench.action.zoomReset" },
   { key: "Ctrl+K Z", command: "workbench.action.toggleZenMode" },
   { key: "Ctrl+K M", command: "workbench.action.editor.changeLanguageMode" },
   { key: "Alt+Left", command: "workbench.action.navigateBack" },

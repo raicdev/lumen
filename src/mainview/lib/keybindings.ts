@@ -42,6 +42,8 @@ export function keyFromEvent(e: KeyboardEvent): string | null {
   const letter = /^Key([A-Z])$/.exec(e.code);
   const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   if (letter) key = letter[1];
+  // Its own key, as in VS Code (Ctrl+NumPad0 resets the window zoom; Ctrl+0 stays free).
+  else if (e.code === "Numpad0") key = "NumPad0";
   else if (digit) key = digit[1];
   else if (/^F\d{1,2}$/.test(e.code)) key = e.code;
   else if (CODE_KEYS[e.code]) key = CODE_KEYS[e.code];

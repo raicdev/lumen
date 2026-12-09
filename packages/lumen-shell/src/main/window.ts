@@ -50,6 +50,11 @@ export type BrowserWindowOptions<S extends RPCSchema = RPCSchema> = {
   rpc?: RpcAttachment<S>;
   /** Async guard consulted before the window closes (unsaved changes…). */
   closeGuard?: CloseGuard;
+  /**
+   * `false`: Ctrl+wheel and Ctrl+plus / minus / 0 no longer zoom the page by
+   * themselves (WebView2), for apps that zoom with `setZoomFactor()`.
+   */
+  zoomControl?: boolean;
 };
 
 export type WindowEvents = {
@@ -177,6 +182,7 @@ export class BrowserWindow<S extends RPCSchema = RPCSchema> {
 
     this.#native.setSize(width, height, options.resizable === false ? SizeHint.Fixed : SizeHint.None);
     this.#native.setTitle(this.#title);
+    if (options.zoomControl === false) this.#native.setZoomControlEnabled(false);
     if (options.minWidth && options.minHeight) {
       this.#native.setSize(options.minWidth, options.minHeight, SizeHint.Min);
     }
@@ -326,6 +332,16 @@ export class BrowserWindow<S extends RPCSchema = RPCSchema> {
 
   toggleMaximize(): void {
     platform().toggleMaximize(this.handle);
+  }
+
+  /**
+   * Zoom the page (1 = 100%, clamped to 25%–500%) the way the browser zooms:
+   * CSS pixels grow, so layout, text and canvases stay sharp. False where the
+   * platform cannot (only WebView2 can today).
+   */
+  setZoomFactor(factor: number): boolean {
+    if (this.#destroyed || !Number.isFinite(factor)) return false;
+    return this.#native.setZoomFactor(Math.min(5, Math.max(0.25, factor)));
   }
 
   isMaximized(): boolean {

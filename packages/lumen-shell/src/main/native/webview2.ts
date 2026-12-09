@@ -4,6 +4,7 @@ import {
   GetAt,
   IID_IUNKNOWN,
   PassPointer,
+  PutDouble,
   PutInt,
   S_OK,
   asPointer,
@@ -23,7 +24,10 @@ import {
  * from the WebView2 SDK's WebView2.h (IUnknown takes slots 0–2).
  */
 
+const CONTROLLER_PUT_ZOOM_FACTOR = 8;
 const CONTROLLER_GET_CORE_WEBVIEW2 = 25;
+const WEBVIEW2_GET_SETTINGS = 3;
+const SETTINGS_PUT_IS_ZOOM_CONTROL_ENABLED = 18;
 const WEBVIEW2_2_GET_ENVIRONMENT = 67;
 const WEBVIEW2_19_PUT_MEMORY_USAGE_TARGET_LEVEL = 120;
 const ENVIRONMENT13_GET_PROCESS_EXTENDED_INFOS = 25;
@@ -40,6 +44,7 @@ const ITERATOR_MOVE_NEXT = 5;
 const FRAME_GET_NAME = 3;
 const FRAME_GET_SOURCE = 4;
 
+const IID_ICOREWEBVIEW2 = guid("76ECEACB-0462-4D94-AC83-423A6793775E");
 const IID_ICOREWEBVIEW2_2 = guid("9E8F0CF8-E670-4B5E-B2BC-73E061E3184C");
 const IID_ICOREWEBVIEW2_19 = guid("6921F954-79B0-437F-A997-C85811897C68");
 const IID_ENVIRONMENT13 = guid("AF641F58-72B2-11EE-B962-0242AC120002");
@@ -73,6 +78,31 @@ export type MemoryUsageTargetLevel = "normal" | "low";
 export function setMemoryUsageTargetLevel(controller: Pointer, level: MemoryUsageTargetLevel): boolean {
   const value = level === "low" ? 1 : 0; // COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW / _NORMAL
   return withWebview(controller, IID_ICOREWEBVIEW2_19, (webview) => call(webview, WEBVIEW2_19_PUT_MEMORY_USAGE_TARGET_LEVEL, PutInt, value) === S_OK) ?? false;
+}
+
+/* ── zoom ─────────────────────────────────────────────────────────────── */
+
+/**
+ * ICoreWebView2Controller.ZoomFactor: zooms the page like the browser's own
+ * zoom (CSS pixels grow, window.innerWidth and devicePixelRatio follow).
+ */
+export function setZoomFactor(controller: Pointer, factor: number): boolean {
+  return call(controller, CONTROLLER_PUT_ZOOM_FACTOR, PutDouble, factor) === S_OK;
+}
+
+/** ICoreWebView2Settings.IsZoomControlEnabled: whether Ctrl+wheel / Ctrl+plus / Ctrl+minus zoom the page by themselves. */
+export function setZoomControlEnabled(controller: Pointer, enabled: boolean): boolean {
+  return (
+    withWebview(controller, IID_ICOREWEBVIEW2, (webview) => {
+      const settings = getPointer(webview, WEBVIEW2_GET_SETTINGS);
+      if (!settings) return false;
+      try {
+        return call(settings, SETTINGS_PUT_IS_ZOOM_CONTROL_ENABLED, PutInt, enabled ? 1 : 0) === S_OK;
+      } finally {
+        release(settings);
+      }
+    }) ?? false
+  );
 }
 
 /* ── process → frames ─────────────────────────────────────────────────── */

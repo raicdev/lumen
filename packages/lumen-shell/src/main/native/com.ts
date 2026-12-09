@@ -29,6 +29,7 @@ export const GetPointer = koffi.proto("int32_t __stdcall LumenComGetPointer(void
 export const GetUInt32 = koffi.proto("int32_t __stdcall LumenComGetUInt32(void *self, _Out_ uint32_t *out)");
 export const GetAt = koffi.proto("int32_t __stdcall LumenComGetAt(void *self, uint32_t index, _Out_ void **out)");
 export const PutInt = koffi.proto("int32_t __stdcall LumenComPutInt(void *self, int value)");
+export const PutDouble = koffi.proto("int32_t __stdcall LumenComPutDouble(void *self, double value)");
 export const PassPointer = koffi.proto("int32_t __stdcall LumenComPassPointer(void *self, void *value)");
 
 const ole32 = process.platform === "win32" ? koffi.load("ole32.dll") : null;
