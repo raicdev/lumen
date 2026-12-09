@@ -8,6 +8,7 @@ import { activeColorTheme, onColorThemeChange, themeVariables } from "./theme";
 import { themeBodyClass } from "../../shared/color-theme";
 import { webviewFindAction, type WebviewFindAction, type WebviewTheme } from "../../shared/webview-document";
 import { t } from "./i18n";
+import { isWebviewTab, webviewIdOf, webviewTabPath } from "./webview-tabs";
 
 /** The active color theme as webview pages get it. */
 function webviewTheme(): WebviewTheme {
@@ -78,11 +79,7 @@ type Record_ = WebviewInfo & {
   unloaded: boolean;
 };
 
-const TAB_PREFIX = "webview:";
-
-export const isWebviewTab = (path: string | null | undefined): path is string => !!path && path.startsWith(TAB_PREFIX);
-export const webviewTabPath = (id: string) => `${TAB_PREFIX}${id}`;
-export const webviewIdOf = (path: string) => path.slice(TAB_PREFIX.length);
+export { isWebviewTab, webviewIdOf, webviewTabPath };
 
 /**
  * The page comes from its extension's own origin (http://<label>.localhost:<port>), never

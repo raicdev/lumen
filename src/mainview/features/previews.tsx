@@ -5,7 +5,7 @@ import { extensionService } from "../lib/extensions";
 import { t } from "../lib/i18n";
 import { basename } from "../lib/paths";
 import { isTerminalTab } from "../lib/terminals";
-import { isWebviewTab } from "../lib/webviews";
+import { isWebviewTab } from "../lib/webview-tabs";
 import { isFeatureEditorTab, parseFeatureEditorTab } from "./registry";
 import type { FeatureCommand, ViewFeature, ViewFeatureApi } from "./types";
 import { BinaryEditor } from "./previews/BinaryEditor";
