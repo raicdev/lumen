@@ -24,6 +24,9 @@ import { ExtensionScm } from "../features/scm-panel";
 import { FileIcon } from "./FileIcon";
 import { t } from "../lib/i18n";
 import { relativeTime } from "../lib/git-blame";
+import { showDialog } from "../lib/dialog";
+import { hasConflictMarkers } from "../lib/merge-conflicts";
+import { api } from "../lib/rpc";
 
 /** Commits the history section loads at a time. */
 const HISTORY_PAGE = 50;
@@ -72,6 +75,37 @@ export function gitDecoration(code: string): { letter: string; className: string
     default:
       return null;
   }
+}
+
+/** Unmerged paths of `git status` (both modified, both added, deleted by one side, …). */
+const CONFLICT_CODES = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+const isConflicted = (file: GitFileStatus) => CONFLICT_CODES.has(file.index + file.worktree);
+
+/** Like VS Code's git: staging marks a conflict resolved, so ask first when a file still has conflict markers. */
+async function confirmStageConflicts(files: GitFileStatus[]): Promise<boolean> {
+  const unresolved: GitFileStatus[] = [];
+  await Promise.all(
+    files.map(async (file) => {
+      const result = await api()
+        .request.readFile({ path: file.path })
+        .catch(() => null);
+      if (result && "content" in result && hasConflictMarkers(result.content)) unresolved.push(file);
+    }),
+  );
+  if (!unresolved.length) return true;
+  const choice = await showDialog({
+    title: t("Stage Changes"),
+    message:
+      unresolved.length === 1
+        ? t("Are you sure you want to stage {0} with merge conflicts?", basename(unresolved[0]!.path))
+        : t("Are you sure you want to stage {0} files with merge conflicts?", unresolved.length),
+    buttons: [
+      { label: t("Yes"), role: "primary", value: "yes" },
+      { label: t("Cancel"), role: "default", value: "cancel" },
+    ],
+    kind: "warning",
+  });
+  return choice === "yes";
 }
 
 function basename(path: string) {
@@ -331,8 +365,11 @@ function GitScm(props: Props) {
     return <div className="tree-empty">{t("The folder currently open doesn't have a git repository.")}</div>;
   }
 
-  const staged = status.files.filter((file) => file.index !== " " && file.index !== "?");
-  const changes = status.files.filter((file) => file.worktree !== " " || file.index === "?");
+  // Conflicted files are listed once, under Merge Changes; staging one marks it resolved.
+  const merge = status.files.filter(isConflicted);
+  const staged = status.files.filter((file) => !isConflicted(file) && file.index !== " " && file.index !== "?");
+  const changes = status.files.filter((file) => !isConflicted(file) && (file.worktree !== " " || file.index === "?"));
+  const stageMerge = (files: GitFileStatus[]) => void confirmStageConflicts(files).then((confirmed) => confirmed && props.onStage(files));
 
   const commit = async () => {
     if (!message.trim()) return;
@@ -394,6 +431,26 @@ function GitScm(props: Props) {
       </div>
       {status.error && <div className="scm-error">{status.error}</div>}
       {!status.files.length && <div className="tree-empty">{t("No changes.")}</div>}
+      {merge.length > 0 && (
+        <Section
+          title={t("Merge Changes")}
+          count={merge.length}
+          actions={[{ label: <Plus size={15} />, title: t("Stage All Merge Changes"), run: () => stageMerge(merge) }]}
+        >
+          {merge.map((file) => (
+            <FileRow
+              key={`merge:${file.path}`}
+              file={file}
+              code="U"
+              onOpen={() => props.onOpen(file)}
+              actions={[
+                { label: <ExternalLink size={14} />, title: t("Open File"), run: () => props.onOpen(file) },
+                { label: <Plus size={15} />, title: t("Stage Changes"), run: () => stageMerge([file]) },
+              ]}
+            />
+          ))}
+        </Section>
+      )}
       {staged.length > 0 && (
         <Section
           title={t("Staged Changes")}

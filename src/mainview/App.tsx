@@ -31,6 +31,7 @@ import type { ChangeSet } from "@codemirror/state";
 import { api, setCloseCheckHandler } from "./lib/rpc";
 import { diffTabPath, isDiffTab, parseDiffTab } from "./lib/diff-tab";
 import { gitUri, parseGitUri } from "./lib/git-uri";
+import { conflictSideDocument } from "./lib/merge-conflicts";
 import { blameText, blameTooltip, relativeTime } from "./lib/git-blame";
 import { isSmart, isTsFamily, isUntitled, isVirtualDocument, lspStatusLabel, type CursorInfo, type EditorController, type Location } from "./lib/editor";
 import { isWebviewTab, useWebviews, webviewIdOf, webviewService, webviewTabPath, type SavedWebview } from "./lib/webviews";
@@ -212,6 +213,9 @@ async function readDocument(path: string, encoding?: string): Promise<ReadDocume
     ]);
     return { content: content ?? "", language: fileLanguage(gitVersion.path, language), readOnly: true };
   }
+  // A side of "Compare Changes" of a merge conflict (features/merge-conflicts.ts).
+  const conflictSide = conflictSideDocument(path);
+  if (conflictSide) return conflictSide;
   if (!isVirtualDocument(path)) return withFileLanguage(path, await api().request.readFile({ path, encoding }));
   try {
     return await extensionService.call("readVirtualFile", path);
@@ -3719,6 +3723,7 @@ export function App() {
     // What view features (src/mainview/features) can do in the workbench.
     setFeatureBridge({
       openFile: async (path, options) => await act.current.openFile(resolveDoc(path), options),
+      openDiff: (original, modified, options) => act.current.openDiff(resolveDoc(original), resolveDoc(modified), options),
       showQuickPick: (pick: HostQuickPick) =>
         new Promise((resolve) => openHostQuick({ kind: "hostPick", pick, onAccept: (items) => resolve(items), onCancel: () => resolve(null) })),
       showInputBox: (options: HostInputBox) =>

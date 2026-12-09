@@ -116,6 +116,7 @@ Surfaces and ids:
 sendToHost(payload) / requestHost<T>(method, args?)              // to HostFeature of the same area
 executeCommand(id, ...args)       // window command (features', built-ins), else the extension host
 openFile(path, { line, character, preview, focus, beside })
+openDiff(original, modified, { title, preview, selection })    // side-by-side diff editor
 showQuickPick(items: {label, description?, detail?, picked?}[], { title, placeholder, canPickMany, ... }) // -> indexes | null
 showInputBox({ title, prompt, value, placeholder, password })   // -> string | null
 showMessage("info" | "warning" | "error", message, actions?)    // -> action index | null

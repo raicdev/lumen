@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import type { Extension } from "@codemirror/state";
 import type { ExtensionDescription } from "../../shared/extensions";
+import type { TextRange } from "../../shared/types";
 import type { Settings } from "../lib/settings";
 import type { terminalService } from "../lib/terminals";
 
@@ -29,6 +30,8 @@ export type ViewFeatureApi = {
   executeCommand(id: string, ...args: unknown[]): void;
   /** Open a file in the editor (the file's editor opener, a custom editor or the text editor). */
   openFile(path: string, options?: { line?: number; character?: number; preview?: boolean; focus?: boolean; beside?: boolean }): Promise<boolean>;
+  /** A side-by-side diff of two documents (files, or virtual documents the window can read); the modified side is selected at `selection`. */
+  openDiff(original: string, modified: string, options?: { title?: string; preview?: boolean; selection?: TextRange }): Promise<boolean>;
   /** Quick pick; the indexes of the picked items (`null` when cancelled). */
   showQuickPick(
     items: FeaturePickItem[],

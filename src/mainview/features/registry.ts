@@ -1,5 +1,6 @@
 import type { Extension } from "@codemirror/state";
 import type { ExtensionDescription, HostInputBox, HostQuickPick } from "../../shared/extensions";
+import type { TextRange } from "../../shared/types";
 import type { Command } from "../lib/commands";
 import { extensionService } from "../lib/extensions";
 import { api as rpcApi } from "../lib/rpc";
@@ -33,6 +34,7 @@ import { issueReporterView } from "./issue-reporter";
 import { portsView } from "./ports";
 import { timelineView } from "./timeline";
 import { menusWalkthroughsView } from "./menus-walkthroughs";
+import { mergeConflictsView } from "./merge-conflicts";
 
 /**
  * Registry of the window's feature plug-ins (one per area). The shell (App,
@@ -61,6 +63,7 @@ export const viewFeatures: readonly ViewFeature[] = [
   portsView,
   timelineView,
   menusWalkthroughsView,
+  mergeConflictsView,
 ];
 
 /* ── what the App provides ──────────────────────────────────────────────── */
@@ -68,6 +71,7 @@ export const viewFeatures: readonly ViewFeature[] = [
 /** The operations of the workbench features can use; App.tsx sets them once (setFeatureBridge). */
 export type FeatureBridge = {
   openFile: (path: string, options: { line?: number; character?: number; preview?: boolean; focus?: boolean; beside?: boolean }) => Promise<boolean>;
+  openDiff: (original: string, modified: string, options: { title?: string; preview?: boolean; selection?: TextRange }) => Promise<boolean>;
   showQuickPick: (pick: HostQuickPick) => Promise<number[] | null>;
   showInputBox: (options: HostInputBox) => Promise<string | null>;
   /** Run a workbench command (built-in, feature or extension); false when there is no such command. */
@@ -143,6 +147,7 @@ export function featureApi(area: string): ViewFeatureApi {
       if (!bridge?.runCommand(id, args)) extensionService.executeCommand(id, args);
     },
     openFile: async (path, options = {}) => (bridge ? await bridge.openFile(path, options) : false),
+    openDiff: async (original, modified, options = {}) => (bridge ? await bridge.openDiff(original, modified, options) : false),
     showQuickPick: async (items, options = {}) => {
       if (!bridge) return null;
       return await bridge.showQuickPick({
