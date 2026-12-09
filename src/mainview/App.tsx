@@ -44,22 +44,34 @@ import { extensionService, useExtensions } from "./lib/extensions";
 import { treeService, useTreeViews } from "./lib/trees";
 import { setTooltipCommandHandler } from "./lib/tooltip";
 import { createExtensionHandlers } from "./lib/extension-handlers";
-import { FeatureActivityBadge, FeatureEditorView, FeatureExplorerSections, FeatureIconView, FeatureSidebarPanels } from "./features/components";
+import {
+  FeatureActivityBadge,
+  FeatureEditorActions,
+  FeatureEditorView,
+  FeatureExplorerSections,
+  FeatureIconView,
+  FeatureSidebarPanels,
+} from "./features/components";
 import {
   FEATURE_VIEW_PREFIX,
   editorOpenerById,
   featureCommands,
   featureEditorTabPath,
+  featureEditorTitle,
   featureSidebarViews,
   featureViewId,
-  findEditorOpener,
   initFeatures,
+  isCompanionEditorTab,
   isFeatureEditorDirty,
   isFeatureEditorTab,
   parseFeatureEditorTab,
+  reopenWithOpeners,
+  resolveEditorOpener,
   saveFeatureEditor,
   setFeatureBridge,
 } from "./features/registry";
+import { BINARY_EDITOR_ID } from "./features/previews";
+import { isBinaryAllowedAsText } from "./features/previews/files";
 import { showContextMenu } from "./lib/context-menu";
 import { basename, dirname, joinPath } from "./lib/paths";
 import { getSettings, updateSetting, useSettings } from "./lib/settings";
@@ -200,7 +212,7 @@ type ReadDocumentResult = {
 };
 
 /** Read a document: from disk (in `encoding` when given), or from the file system an extension provides. */
-async function readDocument(path: string, encoding?: string): Promise<ReadDocumentResult | { error: string }> {
+async function readDocument(path: string, encoding?: string): Promise<ReadDocumentResult | { error: string; binary?: boolean }> {
   const gitVersion = parseGitUri(path);
   if (gitVersion) {
     const [{ content }, { language }] = await Promise.all([
@@ -209,7 +221,7 @@ async function readDocument(path: string, encoding?: string): Promise<ReadDocume
     ]);
     return { content: content ?? "", language, readOnly: true };
   }
-  if (!isVirtualDocument(path)) return await api().request.readFile({ path, encoding });
+  if (!isVirtualDocument(path)) return await api().request.readFile({ path, encoding, force: isBinaryAllowedAsText(path) || undefined });
   try {
     return await extensionService.call("readVirtualFile", path);
   } catch (error) {
@@ -698,9 +710,9 @@ export function App() {
       const featureTab = parseFeatureEditorTab(path);
       const featureOpener = featureTab
         ? editorOpenerById(featureTab.openerId)
-        : options.viewType === "default" || isUntitled(path)
+        : isUntitled(path) && !options.viewType
           ? null
-          : findEditorOpener(path);
+          : resolveEditorOpener(path, options.viewType, !!groupsRef.current[groupId]?.tabs.some((tab) => tab.path === path));
       if (isFeatureEditorTab(path) && !featureOpener) return false;
       if (featureOpener) {
         const filePath = featureTab?.path ?? path;
@@ -713,7 +725,7 @@ export function App() {
             dirty: isFeatureEditorDirty(tabPath),
             preview: false,
           };
-          const plain = prev.findIndex((t) => t.path === filePath);
+          const plain = featureOpener.companion ? -1 : prev.findIndex((t) => t.path === filePath);
           if (plain >= 0) return prev.map((t, index) => (index === plain ? tab : t));
           const activeIndex = prev.findIndex((t) => t.path === editor.getCurrent()?.path);
           const next = [...prev];
@@ -766,8 +778,10 @@ export function App() {
         if (isUntitled(path)) return false;
         const result = await readDocument(path);
         if ("error" in result) {
-          toast(result.error, "error");
           setTabs((prev) => prev.filter((tab) => tab.path !== path), groupId);
+          // A binary file: the binary editor ("Open Anyway") instead of an error.
+          if (result.binary) return await act.current.openFile(path, { ...options, groupId, viewType: BINARY_EDITOR_ID, recordNav: false });
+          toast(result.error, "error");
           return false;
         }
         docs.current.set(path, loadedDocState(result));
@@ -1347,7 +1361,7 @@ export function App() {
           ? (terminalService.info(terminalIdOf(p))?.title ?? "terminal")
           : isWebviewTab(p)
             ? (webviewService.info(webviewIdOf(p))?.title ?? "webview")
-            : basename(p),
+            : (featureEditorTitle(p) ?? basename(p)),
         dirty: false,
         preview: false,
       });
@@ -2420,32 +2434,40 @@ export function App() {
     });
   }, [pick, saveDoc, isDocDirty, revertDocument, editorRef]);
 
-  /** Reopen the active file with another editor (Text Editor, or a matching custom editor). */
+  /** Reopen a tab's file with the editor `viewType` ("default": the Text Editor; a built-in or custom editor). */
+  const reopenWith = useCallback(
+    async (path: string | null, viewType: string, groupId?: string) => {
+      const uri = path ? (parseFeatureEditorTab(path)?.path ?? customEditorTabInfo(path)?.uri ?? path) : null;
+      if (!uri || isUntitled(uri)) return;
+      const group = groupId && groupsRef.current[groupId] ? groupId : activeGroupIdRef.current;
+      const holders = allTabPaths().filter(
+        (tab) => tab === uri || customEditorTabInfo(tab)?.uri === uri || (parseFeatureEditorTab(tab)?.path === uri && !isCompanionEditorTab(tab)),
+      );
+      if (holders.length && !(await closeTabs(holders))) return;
+      const opened = await openFile(uri, { groupId: group, viewType });
+      if (!opened && viewType !== "default") toast(t("No custom editor handles {0}", basename(uri)), "info");
+    },
+    [closeTabs, openFile],
+  );
+
+  /** Reopen the active file with another editor (Text Editor, a built-in one such as Image Preview, or a matching custom editor). */
   const reopenWithEditor = useCallback(
     (path: string | null, groupId?: string) => {
       if (!path) return;
-      const custom = customEditorTabInfo(path);
-      const uri = custom?.uri ?? path;
+      const uri = parseFeatureEditorTab(path)?.path ?? customEditorTabInfo(path)?.uri ?? path;
       if (isUntitled(uri)) return;
       const choices = extensionService.customEditorsFor(uri, docs.current.get(uri)?.language);
       pick(
         t("Reopen Editor With…"),
         [
           { id: "default", label: t("Text Editor") },
+          ...reopenWithOpeners(uri),
           ...choices.map((choice) => ({ id: choice.viewType, label: choice.displayName, description: choice.priority === "option" ? t("option") : undefined })),
         ],
-        (id) => {
-          void (async () => {
-            const group = groupId && groupsRef.current[groupId] ? groupId : activeGroupIdRef.current;
-            const holders = allTabPaths().filter((tab) => tab === uri || customEditorTabInfo(tab)?.uri === uri);
-            if (holders.length && !(await closeTabs(holders))) return;
-            const opened = await openFile(uri, { groupId: group, viewType: id });
-            if (!opened && id !== "default") toast(t("No custom editor handles {0}", basename(uri)), "info");
-          })();
-        },
+        (id) => void reopenWith(path, id, groupId),
       );
     },
-    [pick, closeTabs, openFile],
+    [pick, reopenWith],
   );
 
   const showExtensions = useCallback(() => {
@@ -2623,6 +2645,7 @@ export function App() {
     setDocumentLanguage,
     revertDocument,
     reopenWithEditor,
+    reopenWith,
     showExtensions,
     installExtension,
     revealView,
@@ -2775,6 +2798,13 @@ export function App() {
         category: "View",
         enabled: () => !!st().activePath && !isUntitled(st().activePath!),
         run: () => a().reopenWithEditor(st().activePath, activeGroupIdRef.current),
+      },
+      {
+        id: "workbench.action.reopenTextEditor",
+        title: "Reopen Editor With Text Editor",
+        category: "View",
+        enabled: () => !!st().activePath && !isUntitled(st().activePath!),
+        run: (arg) => a().reopenWith(typeof arg === "string" ? arg : st().activePath, "default", activeGroupIdRef.current),
       },
       {
         id: "undo",
@@ -3723,7 +3753,13 @@ export function App() {
     );
     // What view features (src/mainview/features) can do in the workbench.
     setFeatureBridge({
-      openFile: async (path, options) => await act.current.openFile(resolveDoc(path), options),
+      openFile: async (path, { beside, ...options }) => {
+        const order = leafIds(gridRef.current);
+        const groupId = beside ? (order[order.indexOf(activeGroupIdRef.current) + 1] ?? splitGroup(activeGroupIdRef.current, "right")) : undefined;
+        return await act.current.openFile(resolveDoc(path), { ...options, groupId });
+      },
+      activePath: () => activePathRef.current,
+      workspaceRoot: () => workspaceRootRef.current,
       showQuickPick: (pick: HostQuickPick) =>
         new Promise((resolve) => openHostQuick({ kind: "hostPick", pick, onAccept: (items) => resolve(items), onCancel: () => resolve(null) })),
       showInputBox: (options: HostInputBox) =>
@@ -5371,6 +5407,7 @@ export function App() {
             onExternalDrop={(data, copy) => void dropIntoGroup(groupId, "center", data, copy)}
           />
         )}
+        {group.tabs.length > 0 && !zenMode && path && <FeatureEditorActions tabPath={path} />}
         {showsEditor && settings["breadcrumbs.enabled"] && !zenMode && (
           <Breadcrumbs
             path={path}

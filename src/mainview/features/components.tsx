@@ -3,9 +3,11 @@ import { ChevronRight } from "lucide-react";
 import { WithCodicons } from "../components/Codicon";
 import type { ExtraPanelTab } from "../components/Panel";
 import { basename } from "../lib/paths";
+import { t } from "../lib/i18n";
 import {
   editorOpenerById,
   featureApi,
+  featureEditorActions,
   featureExplorerSections,
   featurePanelTabs,
   featureSidebarViews,
@@ -137,6 +139,29 @@ export function FeatureStatusItems({ side }: { side: "left" | "right" }) {
         );
       })}
     </>
+  );
+}
+
+/** The features' buttons right of an editor group's tabs, for its active tab (nothing when there are none). */
+export function FeatureEditorActions({ tabPath }: { tabPath: string }) {
+  useFeaturesVersion();
+  const actions = featureEditorActions(tabPath);
+  if (!actions.length) return null;
+  return (
+    <div className="editor-actions" data-count={Math.min(actions.length, 3)}>
+      {actions.map((action) => (
+        <button
+          key={action.id}
+          type="button"
+          className="icon-btn editor-action"
+          title={t(action.title)}
+          aria-label={t(action.title)}
+          onClick={() => void action.run(tabPath, featureApi(action.area))}
+        >
+          <FeatureIconView icon={action.icon} size={16} />
+        </button>
+      ))}
+    </div>
   );
 }
 

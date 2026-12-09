@@ -160,7 +160,13 @@ export const notebooksView: ViewFeature = {
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
       }
-      return await api.openFile(path, { preview: options?.preview, focus: !options?.preserveFocus, beside: options?.beside || column === -2 });
+      return await api.openFile(path, {
+        preview: options?.preview,
+        focus: !options?.preserveFocus,
+        beside: options?.beside || column === -2,
+        // The notebook editor even where the file is open as text ("Open in Notebook Editor").
+        viewType: path.startsWith(INTERACTIVE_VIEW_PREFIX) ? INTERACTIVE_OPENER_ID : NOTEBOOK_OPENER_ID,
+      });
     }
     // interactive.execute: the input box of that Interactive Window (or of the active one).
     if (method === "interactiveExecute") {
