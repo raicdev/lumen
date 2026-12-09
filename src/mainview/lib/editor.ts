@@ -85,6 +85,8 @@ import { python } from "@codemirror/lang-python";
 import { rust } from "@codemirror/lang-rust";
 import { api } from "./rpc";
 import { getSettings, onSettingsChange, type Settings } from "./settings";
+import { appearanceExtensions } from "./editor-appearance";
+import { editorFontSize, onEditorZoomChange } from "./editor-zoom";
 import { indentationFor, rememberIndentation } from "./indentation";
 import { isDarkTheme, onColorThemeChange, themeHighlighter } from "./theme";
 import { applyTextEdits, offsetOf } from "./text-edits";
@@ -367,6 +369,7 @@ export function noLanguageService(path: string) {
 function settingsExtensions(s: Settings, path?: string | null): Extension[] {
   const indentation = indentationFor(path, s);
   const tabSize = Math.max(1, Math.min(16, Math.round(indentation.tabSize)));
+  const fontSize = editorFontSize(s["editor.fontSize"]);
   return [
     EditorState.tabSize.of(tabSize),
     indentUnit.of(indentation.insertSpaces ? " ".repeat(tabSize) : "\t"),
@@ -396,11 +399,12 @@ function settingsExtensions(s: Settings, path?: string | null): Extension[] {
       : [],
     EditorView.theme({
       ".cm-content, .cm-gutters": {
-        fontSize: `${s["editor.fontSize"]}px`,
+        fontSize: `${fontSize}px`,
         fontFamily: s["editor.fontFamily"],
       },
       ".cm-scroller": { fontFamily: s["editor.fontFamily"] },
     }),
+    appearanceExtensions(s, fontSize),
   ];
 }
 
@@ -618,11 +622,14 @@ export class EditorController {
   private declarationHandler: (() => Promise<void>) | null = null;
 
   constructor() {
-    this.unsubscribeSettings = onSettingsChange(() => {
+    const onSettings = () => {
       this.settingsVersion++;
       if (!this.view) return;
       this.view.dispatch({ effects: settingsConf.reconfigure(settingsExtensions(getSettings(), this.current?.path)) });
-    });
+    };
+    // The font zoom level is part of the settings-driven extensions (the font size).
+    const unsubscribes = [onSettingsChange(onSettings), onEditorZoomChange(onSettings)];
+    this.unsubscribeSettings = () => unsubscribes.forEach((unsubscribe) => unsubscribe());
     this.unsubscribeTheme = onColorThemeChange(() => {
       this.view?.dispatch({ effects: themeConf.reconfigure(themeExtensions()) });
       // Light / dark decoration options (and themed before / after icons) are picked when building.

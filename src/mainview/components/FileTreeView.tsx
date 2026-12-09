@@ -13,6 +13,8 @@ import { FILE_DRAG_TYPE } from "./EditorDropTarget";
 import { themeColorReference } from "../lib/theme";
 import { normalizeDocumentKey } from "../../shared/file-systems";
 import { t } from "../lib/i18n";
+import { useSettings } from "../lib/settings";
+import { compileExcludes, filterExcluded } from "../../shared/file-settings";
 
 export type TreeContextAction = {
   action:
@@ -73,6 +75,8 @@ type NodeProps = {
   /** Rows of a read-only provider (its message explains why). */
   readOnly?: boolean;
   readOnlyMessage?: string;
+  /** The children shown: files.exclude matches left out (relative to this row's workspace folder). */
+  visible: (entries: FileEntry[]) => FileEntry[];
   decorations: TreeDecorations;
   folderDecorations: { git: Set<string>; problems: Map<string, "error" | "warning">; extension: Map<string, HostFileDecoration> };
   onPaths: Props["onPaths"];
@@ -165,7 +169,7 @@ function TreeNode(props: NodeProps) {
     if (!isOpen) return;
     let cancelled = false;
     const load = async () => {
-      if (!provider) return await api().request.readDir({ path: entry.path, depth: 1 });
+      if (!provider) return await api().request.readDir({ path: entry.path, depth: 1, unfiltered: true });
       // Workspace folders of extension file systems list through the provider.
       const listing = await extensionService.call("providerReadDirectory", entry.path).catch((error) => ({
         entries: [] as FileEntry[],
@@ -295,9 +299,7 @@ function TreeNode(props: NodeProps) {
               {error}
             </div>
           )}
-          {children?.map((child) => (
-            <TreeNode key={child.path} {...props} entry={child} depth={depth + 1} />
-          ))}
+          {children && props.visible(children).map((child) => <TreeNode key={child.path} {...props} entry={child} depth={depth + 1} />)}
         </div>
       )}
     </div>
@@ -372,7 +374,7 @@ export function FileTreeView(props: Props) {
     }
     setLoading(true);
     try {
-      const { entries: list, error: err } = await api().request.readDir({ path: workspaceRoot, depth: 1 });
+      const { entries: list, error: err } = await api().request.readDir({ path: workspaceRoot, depth: 1, unfiltered: true });
       setError(err ?? null);
       setEntries(list);
       onPaths(list.map((entry) => entry.path));
@@ -458,6 +460,12 @@ export function FileTreeView(props: Props) {
     return { git, problems, extension };
   }, [props.decorations, workspaceRoot]);
 
+  // files.exclude hides rows here, so a change shows at once (the folders are listed unfiltered).
+  const filesExclude = useSettings()["files.exclude"];
+  const excluded = useMemo(() => compileExcludes(filesExclude), [filesExclude]);
+  const visibleIn = (root: string) => (list: FileEntry[]) => filterExcluded(list, root, excluded);
+  const shown = workspaceRoot ? filterExcluded(entries, workspaceRoot, excluded) : entries;
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     const rows = [...(containerRef.current?.querySelectorAll<HTMLElement>(".tree-item[data-path]") ?? [])];
     if (!rows.length) return;
@@ -532,7 +540,7 @@ export function FileTreeView(props: Props) {
   }
   if (workspaceRoot && loading && !entries.length && !extraRoots.length) return <div className="tree-empty">{t("Loading…")}</div>;
   if (workspaceRoot && error && !extraRoots.length) return <div className="tree-empty">{error}</div>;
-  if (workspaceRoot && !entries.length && !extraRoots.length) return <div className="tree-empty">{t("Empty folder")}</div>;
+  if (workspaceRoot && !shown.length && !extraRoots.length) return <div className="tree-empty">{t("Empty folder")}</div>;
 
   return (
     <div
@@ -549,11 +557,12 @@ export function FileTreeView(props: Props) {
       }}
     >
       {workspaceRoot &&
-        entries.map((entry) => (
+        shown.map((entry) => (
           <TreeNode
             key={entry.path}
             entry={entry}
             depth={0}
+            visible={visibleIn(workspaceRoot)}
             activePath={props.activePath}
             selected={selected}
             setSelected={setSelected}
@@ -577,6 +586,7 @@ export function FileTreeView(props: Props) {
             key={root.uri}
             entry={{ name: root.name, path: root.path, isDirectory: true }}
             depth={0}
+            visible={visibleIn(root.path)}
             activePath={props.activePath}
             selected={selected}
             setSelected={setSelected}

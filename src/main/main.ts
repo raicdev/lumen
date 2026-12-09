@@ -373,9 +373,9 @@ function windowRpc(w: AppWindow) {
           return { paths: chosen };
         },
 
-        readDir: ({ path, depth }) => {
+        readDir: ({ path, depth, unfiltered }) => {
           try {
-            return { entries: readDirTree(path, depth ?? 3) };
+            return { entries: readDirTree(path, depth ?? 3, unfiltered) };
           } catch (e) {
             return {
               entries: [],
@@ -406,8 +406,8 @@ function windowRpc(w: AppWindow) {
           return renamePath(oldPath, newPath);
         },
 
-        listWorkspaceFiles: async ({ root }) => ({
-          files: await fsWorker.call("listWorkspaceFiles", root),
+        listWorkspaceFiles: async ({ root, exclude }) => ({
+          files: await fsWorker.call("listWorkspaceFiles", root, 2000, exclude),
         }),
 
         searchInFiles: async ({ root, query, ...options }) => await fsWorker.call("searchInFiles", root, query, options),

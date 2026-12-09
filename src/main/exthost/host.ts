@@ -9,6 +9,7 @@ import { hostname, userInfo } from "os";
 import { dirname, join, relative, resolve } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { matchesSelector, matchGlob } from "../../shared/glob.ts";
+import { associatedLanguage, compileExcludes, type GlobExcludes } from "../../shared/file-settings.ts";
 import { parseJsonc } from "../../shared/jsonc.ts";
 import type { ColorThemeKind } from "../../shared/color-theme.ts";
 import { customEditorContributions, wireLanguageConfiguration, wireRegex } from "../../shared/extensions.ts";
@@ -428,8 +429,10 @@ export class ExtensionHost {
     return [...events];
   }
 
-  /** Language id of a file: contributed associations first, then Lumen's own (the text's first line for `firstLine`). */
+  /** Language id of a file: the user's files.associations, contributed associations, then Lumen's own (the text's first line for `firstLine`). */
   languageOf(path: string, text?: string): string {
+    const associated = associatedLanguage(path, this.configValue("files.associations"));
+    if (associated) return associated;
     return detectLanguage(path, text === undefined ? undefined : firstLineOf(text));
   }
 
@@ -1874,7 +1877,9 @@ export class ExtensionHost {
     if (!base) return [];
     const pattern = include instanceof T.RelativePattern ? include.pattern : include;
     const excludes = exclude === null ? [] : exclude === undefined ? DEFAULT_EXCLUDES : [exclude instanceof T.RelativePattern ? exclude.pattern : exclude];
-    const isExcluded = (rel: string) => excludes.some((glob) => matchGlob(glob, rel) || matchGlob(`${glob}/**`, rel));
+    // No exclude given: files.exclude applies too, like VS Code (not search.exclude).
+    const settingsExcluded = exclude === undefined ? compileExcludes(this.configValue("files.exclude") as GlobExcludes | undefined) : null;
+    const isExcluded = (rel: string) => excludes.some((glob) => matchGlob(glob, rel) || matchGlob(`${glob}/**`, rel)) || !!settingsExcluded?.(rel);
     const results: T.Uri[] = [];
     let visited = 0;
     const walk = async (dir: string): Promise<void> => {
