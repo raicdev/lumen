@@ -10,6 +10,7 @@ export const settings: Record<string, string> = {
   "Close (Esc)": "閉じる (Esc)",
   "No settings found.": "設定が見つかりません。",
   "Reset to default": "既定値にリセット",
+  "Open Settings (JSON)": "設定を開く (JSON)",
 
   "Font Size": "フォント サイズ",
   "Controls the font size in pixels.": "フォント サイズをピクセル単位で制御します。",

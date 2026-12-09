@@ -33,6 +33,7 @@ import { issueReporterView } from "./issue-reporter";
 import { portsView } from "./ports";
 import { timelineView } from "./timeline";
 import { menusWalkthroughsView } from "./menus-walkthroughs";
+import { userDataView } from "./user-data";
 
 /**
  * Registry of the window's feature plug-ins (one per area). The shell (App,
@@ -61,6 +62,7 @@ export const viewFeatures: readonly ViewFeature[] = [
   portsView,
   timelineView,
   menusWalkthroughsView,
+  userDataView,
 ];
 
 /* ── what the App provides ──────────────────────────────────────────────── */
@@ -72,6 +74,8 @@ export type FeatureBridge = {
   showInputBox: (options: HostInputBox) => Promise<string | null>;
   /** Run a workbench command (built-in, feature or extension); false when there is no such command. */
   runCommand: (id: string, args: unknown[]) => boolean;
+  /** Whether a workbench command (built-in, feature or extension) exists. */
+  hasCommand?: (id: string) => boolean;
   /** Show a side bar view / panel tab by its tab id (`view:feature:<id>`). */
   showSideView: (view: string) => void;
   showPanelTab: (tab: string) => void;
@@ -142,6 +146,7 @@ export function featureApi(area: string): ViewFeatureApi {
     executeCommand: (id, ...args) => {
       if (!bridge?.runCommand(id, args)) extensionService.executeCommand(id, args);
     },
+    hasCommand: (id) => !!bridge?.hasCommand?.(id),
     openFile: async (path, options = {}) => (bridge ? await bridge.openFile(path, options) : false),
     showQuickPick: async (items, options = {}) => {
       if (!bridge) return null;

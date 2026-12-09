@@ -1,0 +1,33 @@
+// VS Code user settings, as VS Code writes them (comments and trailing commas).
+{
+  "editor.fontSize": 15,
+  "editor.fontFamily": "'JetBrains Mono', Consolas, monospace",
+  "editor.tabSize": 4,
+  /* VS Code spells these differently from Lumen */
+  "editor.cursorBlinking": "smooth",
+  "editor.wordWrap": "bounded",
+  "editor.lineNumbers": "relative",
+  "editor.renderWhitespace": "boundary",
+  "editor.minimap.enabled": false,
+  "files.autoSave": "onWindowChange",
+  "workbench.colorTheme": "Default Light Modern",
+  "workbench.iconTheme": "vs-seti",
+  "terminal.integrated.defaultProfile.windows": "Git Bash",
+  "terminal.integrated.defaultProfile.linux": "zsh",
+  // Settings Lumen does not have, or does not take from VS Code
+  "editor.bracketPairColorization.enabled": true,
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "manual",
+  "editor.fontSize.typo": 1,
+  // A value Lumen cannot use
+  "terminal.integrated.fontSize": 400,
+  // An extension's setting
+  "prettier.singleQuote": true,
+  "[python]": {
+    "editor.tabSize": 4,
+    "editor.defaultFormatter": "ms-python.black-formatter",
+  },
+  "[javascript][typescript]": {
+    "editor.formatOnSave": true,
+  },
+}
