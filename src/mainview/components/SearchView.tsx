@@ -2,6 +2,7 @@ import { CaseSensitive, ChevronRight, ChevronsUpDown, ListCollapse, Ellipsis, Re
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SearchMatch, SearchOptions } from "../../shared/types";
 import { api } from "../lib/rpc";
+import { searchExcludeSettings } from "../lib/file-settings";
 import { extensionService } from "../lib/extensions";
 import { showDialog } from "../lib/dialog";
 import { toast } from "../lib/toast";
@@ -100,7 +101,7 @@ export function SearchView({ workspaceRoot, providerRoots, focusToken, replaceTo
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const options = { caseSensitive, wholeWord, regex, include, exclude, maxResults: 2000 };
+          const options = { caseSensitive, wholeWord, regex, include, exclude, excludeGlobs: searchExcludeSettings(), maxResults: 2000 };
           const result = workspaceRoot
             ? await api().request.searchInFiles({ root: workspaceRoot, query, ...options })
             : { matches: [], truncated: false, error: undefined as string | undefined };
@@ -194,7 +195,7 @@ export function SearchView({ workspaceRoot, providerRoots, focusToken, replaceTo
       ],
     });
     if (choice !== "replace") return;
-    const options = { caseSensitive, wholeWord, regex, include, exclude };
+    const options = { caseSensitive, wholeWord, regex, include, exclude, excludeGlobs: searchExcludeSettings() };
     const open = await replaceInOpenDocuments(paths, query, replacement, options);
     const onDisk = paths.filter((path) => !open.paths.includes(path));
     const none = { replacements: 0, files: 0, failed: [] as string[], error: undefined as string | undefined };

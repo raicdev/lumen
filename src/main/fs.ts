@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, renameSync, r
 import { mkdir, readFile, writeFile } from "fs/promises";
 import { join, basename, dirname, extname, relative } from "path";
 import { encodingLabel } from "../shared/encodings.ts";
+import { compileExcludes, type GlobExcludes } from "../shared/file-settings.ts";
 import { buildMatcher, replaceText } from "../shared/search-replace.ts";
 import type { FileEntry, OpenFileResult, SearchOptions } from "../shared/types.ts";
 import { decodeBytes, detectBom, encodeText, normalizeEncoding } from "./exthost/features/workspace-misc/encoding.ts";
@@ -140,7 +141,8 @@ function readTextSync(filePath: string): { text: string; encoding: string } | nu
   return looksBinary(bytes, encoding) ? null : { text: decodeBytes(bytes, encoding), encoding };
 }
 
-export function readDirTree(dirPath: string, depth = 3): FileEntry[] {
+/** `unfiltered`: every entry, for the explorer, which hides what files.exclude says itself. */
+export function readDirTree(dirPath: string, depth = 3, unfiltered = false): FileEntry[] {
   if (!existsSync(dirPath)) return [];
 
   let names: string[];
@@ -153,7 +155,7 @@ export function readDirTree(dirPath: string, depth = 3): FileEntry[] {
   const entries: FileEntry[] = [];
 
   for (const name of names) {
-    if (IGNORE.has(name) || name.startsWith(".")) {
+    if (!unfiltered && (IGNORE.has(name) || name.startsWith("."))) {
       // still show .env / .gitignore style files
       if (!(name.startsWith(".env") || name === ".gitignore" || name === ".editorconfig")) {
         continue;
@@ -175,7 +177,7 @@ export function readDirTree(dirPath: string, depth = 3): FileEntry[] {
     };
 
     if (isDirectory && depth > 0) {
-      entry.children = readDirTree(full, depth - 1);
+      entry.children = readDirTree(full, depth - 1, unfiltered);
     }
 
     entries.push(entry);
@@ -294,8 +296,10 @@ export function renamePath(oldPath: string, newPath: string): { success: boolean
   }
 }
 
-export function listWorkspaceFiles(root: string, maxFiles = 2000): string[] {
+/** `exclude`: files.exclude and search.exclude, on top of the folders Lumen always skips. */
+export function listWorkspaceFiles(root: string, maxFiles = 2000, exclude?: GlobExcludes): string[] {
   const results: string[] = [];
+  const excluded = compileExcludes(exclude);
 
   function walk(dir: string) {
     if (results.length >= maxFiles) return;
@@ -305,6 +309,7 @@ export function listWorkspaceFiles(root: string, maxFiles = 2000): string[] {
     } catch {
       return;
     }
+    const siblings = excluded ? new Set(names.map((name) => name.toLowerCase())) : undefined;
 
     for (const name of names) {
       if (results.length >= maxFiles) return;
@@ -312,6 +317,7 @@ export function listWorkspaceFiles(root: string, maxFiles = 2000): string[] {
       if (name.startsWith(".") && name !== ".env" && name !== ".gitignore") continue;
 
       const full = join(dir, name);
+      if (excluded?.(relative(root, full), siblings)) continue;
       let isDir = false;
       try {
         isDir = statSync(full).isDirectory();
@@ -413,6 +419,7 @@ function globList(patterns: string | undefined): RegExp[] {
 function walkTextFiles(root: string, options: SearchOptions & { maxFileBytes?: number }, visit: (full: string, relativePath: string) => boolean | void): void {
   const include = globList(options.include);
   const exclude = globList(options.exclude);
+  const excluded = compileExcludes(options.excludeGlobs);
   const maxFileBytes = options.maxFileBytes ?? 512 * 1024;
   let stopped = false;
 
@@ -423,6 +430,7 @@ function walkTextFiles(root: string, options: SearchOptions & { maxFileBytes?: n
     } catch {
       return;
     }
+    const siblings = excluded ? new Set(names.map((name) => name.toLowerCase())) : undefined;
     for (const name of names) {
       if (stopped) return;
       if (IGNORE.has(name)) continue;
@@ -436,7 +444,7 @@ function walkTextFiles(root: string, options: SearchOptions & { maxFileBytes?: n
       } catch {
         continue;
       }
-      if (exclude.some((glob) => glob.test(rel))) continue;
+      if (exclude.some((glob) => glob.test(rel)) || excluded?.(rel, siblings)) continue;
       if (stats.isDirectory()) {
         walk(full);
         continue;

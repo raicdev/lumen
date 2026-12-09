@@ -108,6 +108,8 @@ export type SearchOptions = {
   /** Comma-separated globs, e.g. `src/**, *.ts`. */
   include?: string;
   exclude?: string;
+  /** files.exclude and search.exclude (glob → true / `{ when }`), skipped like VS Code's "Use Exclude Settings". */
+  excludeGlobs?: Record<string, boolean | { when?: string } | null | undefined>;
 };
 
 /** A range in a document (0-based lines / characters). */
@@ -291,7 +293,8 @@ export type LumenRPC = {
         response: { paths: string[] };
       };
       readDir: {
-        params: { path: string; depth?: number };
+        /** `unfiltered`: also the folders Lumen hides by default (the explorer applies files.exclude itself). */
+        params: { path: string; depth?: number; unfiltered?: boolean };
         response: { entries: FileEntry[]; error?: string };
       };
       readFile: {
@@ -319,7 +322,8 @@ export type LumenRPC = {
         response: { success: boolean; error?: string };
       };
       listWorkspaceFiles: {
-        params: { root: string };
+        /** `exclude`: files.exclude and search.exclude. */
+        params: { root: string; exclude?: Record<string, boolean | { when?: string } | null | undefined> };
         response: { files: string[] };
       };
       searchInFiles: {

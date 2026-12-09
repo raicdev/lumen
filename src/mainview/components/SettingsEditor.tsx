@@ -17,9 +17,13 @@ import {
 } from "../lib/settings";
 import { extensionService, useExtensions, type ContributedSetting } from "../lib/extensions";
 import { localeLabel, t } from "../lib/i18n";
+import { EditInSettingsJson, SettingValueEditor } from "./SettingValueEditors";
 
 /** How a choice of a built-in setting reads in the dropdown (`locale` shows language names). */
 const optionLabel = (key: SettingKey, option: string) => (key === "locale" ? localeLabel(option) : option);
+
+/** Object and array values are compared by content (merged ones are new objects). */
+const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** A setting contributed by an extension (contributes.configuration). */
 function ExtensionSettingRow({ setting }: { setting: ContributedSetting }) {
@@ -251,7 +255,7 @@ export function SettingsEditor({ open, onClose }: Props) {
     const q = query.trim().toLowerCase();
     const map = new Map<string, typeof SETTINGS_SCHEMA>();
     for (const entry of SETTINGS_SCHEMA) {
-      if (modifiedOnly && scopedSettings[entry.key] === scopedDefaults[entry.key]) continue;
+      if (modifiedOnly && sameValue(scopedSettings[entry.key], scopedDefaults[entry.key])) continue;
       // English and the display language both find a setting.
       const haystack =
         `${entry.key} ${entry.label} ${entry.description} ${entry.category} ${t(entry.label)} ${t(entry.description)} ${t(entry.category)}`.toLowerCase();
@@ -389,7 +393,7 @@ export function SettingsEditor({ open, onClose }: Props) {
                 <h3>{t(category)}</h3>
                 {entries.map((entry) => {
                   const value = scopedSettings[entry.key];
-                  const modified = value !== scopedDefaults[entry.key];
+                  const modified = !sameValue(value, scopedDefaults[entry.key]);
                   return (
                     <div key={entry.key} className={`setting${modified ? " modified" : ""}`}>
                       <div className="setting-title">
@@ -407,7 +411,20 @@ export function SettingsEditor({ open, onClose }: Props) {
                         )}
                       </div>
                       <div className="setting-key">{entry.key}</div>
-                      {typeof value === "boolean" ? (
+                      {entry.control ? (
+                        <>
+                          <div className="setting-description">{t(entry.description)}</div>
+                          <SettingValueEditor
+                            control={entry.control}
+                            value={value}
+                            defaults={scopedDefaults[entry.key]}
+                            min={entry.min}
+                            max={entry.max}
+                            onChange={(next) => set(entry.key, next as never)}
+                          />
+                          <EditInSettingsJson onOpen={onClose} />
+                        </>
+                      ) : typeof value === "boolean" ? (
                         <label className="setting-checkbox">
                           <input type="checkbox" checked={value} onChange={(e) => set(entry.key, e.target.checked as never)} />
                           {t(entry.description)}

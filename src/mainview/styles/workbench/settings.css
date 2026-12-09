@@ -231,6 +231,93 @@
   min-width: 160px;
 }
 
+/* Object and array settings (files.exclude, files.associations, editor.rulers): a list of rows. */
+.setting-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(560px, 100%);
+}
+
+.setting-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  padding: 0 4px 0 8px;
+  border-radius: 2px;
+  font-size: 12.5px;
+}
+
+.setting-list-row:hover {
+  background: var(--bg-hover);
+}
+
+.setting-list-key {
+  font-family: var(--font-mono);
+}
+
+.setting-list-value {
+  color: var(--text-dim);
+}
+
+.setting-list-remove {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  visibility: hidden;
+}
+
+.setting-list-row:hover .setting-list-remove,
+.setting-list-remove:focus-visible {
+  visibility: visible;
+}
+
+.setting-list-add {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.setting .setting-list-add input[type="text"],
+.setting .setting-list-add input[type="number"] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.setting-list-button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 3px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.setting-list-button:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.setting-list-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.setting-list-link {
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font-size: 12.5px;
+}
+
+.setting-list-link:hover {
+  text-decoration: underline;
+}
+
 .shortcuts-table {
   width: 100%;
   border-collapse: collapse;

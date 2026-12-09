@@ -63,6 +63,8 @@ import {
 import { showContextMenu } from "./lib/context-menu";
 import { basename, dirname, joinPath } from "./lib/paths";
 import { getSettings, updateSetting, useSettings } from "./lib/settings";
+import { fileLanguage, searchExcludeSettings, withFileLanguage } from "./lib/file-settings";
+import { getEditorZoomLevel, setEditorZoomLevel } from "./lib/editor-zoom";
 import { localeLabel, t } from "./lib/i18n";
 import { DISPLAY_LANGUAGES } from "../shared/i18n";
 import { listColorThemes, reloadConfiguredColorTheme, showColorTheme, type ColorThemeEntry } from "./lib/theme";
@@ -207,9 +209,9 @@ async function readDocument(path: string, encoding?: string): Promise<ReadDocume
       api().request.gitShow({ root: dirname(gitVersion.path), ref: gitVersion.ref, path: gitVersion.path }),
       api().request.detectLanguage({ path: gitVersion.path }),
     ]);
-    return { content: content ?? "", language, readOnly: true };
+    return { content: content ?? "", language: fileLanguage(gitVersion.path, language), readOnly: true };
   }
-  if (!isVirtualDocument(path)) return await api().request.readFile({ path, encoding });
+  if (!isVirtualDocument(path)) return withFileLanguage(path, await api().request.readFile({ path, encoding }));
   try {
     return await extensionService.call("readVirtualFile", path);
   } catch (error) {
@@ -1017,7 +1019,7 @@ export function App() {
 
       if (target !== path) {
         extensionService.documentClosed(path);
-        const { language } = await api().request.detectLanguage({ path: target });
+        const language = fileLanguage(target, (await api().request.detectLanguage({ path: target })).language);
         docs.current.delete(path);
         docs.current.set(target, { ...doc, language });
         renameEverywhere(path, target, { pin: true });
@@ -3183,19 +3185,10 @@ export function App() {
         checked: () => getSettings()["editor.wordWrap"] === "on",
         run: () => updateSetting("editor.wordWrap", getSettings()["editor.wordWrap"] === "on" ? "off" : "on"),
       },
-      {
-        id: "editor.action.fontZoomIn",
-        title: "Editor Font Zoom In",
-        category: "Editor",
-        run: () => updateSetting("editor.fontSize", Math.min(72, getSettings()["editor.fontSize"] + 1)),
-      },
-      {
-        id: "editor.action.fontZoomOut",
-        title: "Editor Font Zoom Out",
-        category: "Editor",
-        run: () => updateSetting("editor.fontSize", Math.max(6, getSettings()["editor.fontSize"] - 1)),
-      },
-      { id: "editor.action.fontZoomReset", title: "Editor Font Zoom Reset", category: "Editor", run: () => updateSetting("editor.fontSize", 14) },
+      // A zoom level on top of editor.fontSize (lib/editor-zoom.ts): the configured size is never changed.
+      { id: "editor.action.fontZoomIn", title: "Editor Font Zoom In", category: "Editor", run: () => setEditorZoomLevel(getEditorZoomLevel() + 1) },
+      { id: "editor.action.fontZoomOut", title: "Editor Font Zoom Out", category: "Editor", run: () => setEditorZoomLevel(getEditorZoomLevel() - 1) },
+      { id: "editor.action.fontZoomReset", title: "Editor Font Zoom Reset", category: "Editor", run: () => setEditorZoomLevel(0) },
       // Preferences
       { id: "workbench.action.openSettings", title: "Open Settings", category: "Preferences", run: () => setSettingsOpen(true) },
       { id: "workbench.action.openGlobalKeybindings", title: "Open Keyboard Shortcuts", category: "Preferences", run: () => setShortcutsOpen(true) },
@@ -5966,7 +5959,7 @@ export function App() {
         }}
         workspaceRoot={workspaceRoot}
         listFiles={async () => {
-          const local = workspaceRoot ? (await api().request.listWorkspaceFiles({ root: workspaceRoot })).files : [];
+          const local = workspaceRoot ? (await api().request.listWorkspaceFiles({ root: workspaceRoot, exclude: searchExcludeSettings() })).files : [];
           // VS Code searches provided schemes only through providers: walk their workspace folders instead.
           const provided = providerRootPaths.length ? await extensionService.call("providerListFiles", providerRootPaths, 20000).catch(() => []) : [];
           return [...local, ...provided];

@@ -10,6 +10,15 @@ export const settings: Record<string, string> = {
   "Close (Esc)": "閉じる (Esc)",
   "No settings found.": "設定が見つかりません。",
   "Reset to default": "既定値にリセット",
+  "Edit in settings.json": "settings.json で編集",
+  Remove: "削除",
+  Pattern: "パターン",
+  "Add Pattern": "パターンの追加",
+  Item: "項目",
+  Value: "値",
+  "Add Item": "項目の追加",
+  Column: "列",
+  "When: {0}": "条件: {0}",
 
   "Font Size": "フォント サイズ",
   "Controls the font size in pixels.": "フォント サイズをピクセル単位で制御します。",
@@ -46,6 +55,17 @@ export const settings: Record<string, string> = {
   "Linked Editing": "リンクされた編集",
   "Mirror edits between linked ranges, such as HTML/JSX open and close tags (languages.registerLinkedEditingRangeProvider).":
     "HTML/JSX の開始タグと終了タグなど、リンクされた範囲間で編集を反映します (languages.registerLinkedEditingRangeProvider)。",
+  Rulers: "ルーラー",
+  "Render vertical rulers after a certain number of monospace characters. Use multiple values for multiple rulers. No rulers are drawn if the list is empty.":
+    "特定の等幅文字数の後に垂直ルーラーを表示します。複数のルーラーには複数の値を使用します。一覧が空の場合、ルーラーは表示されません。",
+  "Font Ligatures": "フォントの合字",
+  "Enables font ligatures (the 'calt' and 'liga' font features) of fonts that have them, such as Cascadia Code or Fira Code.":
+    "Cascadia Code や Fira Code など、合字を持つフォントの合字 ('calt' と 'liga' のフォント機能) を有効にします。",
+  "Cursor Style": "カーソルのスタイル",
+  "Controls the cursor style.": "カーソルのスタイルを制御します。",
+  "Smooth Scrolling": "スムーズ スクロール",
+  "Controls whether the editor will scroll using an animation (go to line, Page Up / Page Down, revealing a match).":
+    "エディターのスクロールにアニメーションを使用するかどうかを制御します (行へ移動、Page Up / Page Down、一致箇所の表示)。",
   "Format On Save": "保存時にフォーマット",
   "Format a file on save (TypeScript, JavaScript, JSON).": "ファイルの保存時にフォーマットします (TypeScript、JavaScript、JSON)。",
   "Format On Type": "入力時にフォーマット",
@@ -59,6 +79,14 @@ export const settings: Record<string, string> = {
   "Trim trailing whitespace when saving a file.": "ファイルの保存時に末尾の空白をトリミングします。",
   "Insert Final Newline": "最終行に改行を挿入",
   "Insert a final newline at the end of the file when saving it.": "ファイルの保存時に、ファイルの末尾に改行を挿入します。",
+  Exclude: "除外",
+  "Glob patterns of files and folders to hide from the explorer, Quick Open and search, relative to the workspace folder (for example **/.git). Removing a default pattern sets it to false.":
+    "エクスプローラー、クイック オープン、検索で非表示にするファイルとフォルダーの glob パターン (ワークスペース フォルダーからの相対パス。例: **/.git)。既定のパターンを削除すると false に設定されます。",
+  Associations: "関連付け",
+  "Associate files with languages (for example *.extension → html). A pattern with a / matches the whole path, others the file name. These take precedence over the default associations of the installed languages.":
+    "ファイルを言語に関連付けます (例: *.extension → html)。/ を含むパターンはパス全体に、それ以外はファイル名に一致します。インストールされている言語の既定の関連付けよりも優先されます。",
+  "Glob patterns of files and folders to leave out of search and Quick Open, in addition to those of Files: Exclude (files.exclude).":
+    "ファイル: 除外 (files.exclude) のパターンに加えて、検索とクイック オープンから除外するファイルとフォルダーの glob パターン。",
   "Explorer: Auto Reveal": "エクスプローラー: 自動表示",
   "Reveal and select the active file in the explorer.": "アクティブなファイルをエクスプローラーで表示して選択します。",
   Breadcrumbs: "階層リンク",

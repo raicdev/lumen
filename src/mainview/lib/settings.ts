@@ -35,10 +35,23 @@ export type Settings = {
   "editor.codeLens": boolean;
   /** Mirror linked ranges (e.g. HTML/JSX tags) while typing (languages.registerLinkedEditingRangeProvider). */
   "editor.linkedEditing": boolean;
+  /** Columns that get a vertical line. */
+  "editor.rulers": number[];
+  /** Font ligatures (calt / liga) of the editor font; off like VS Code. */
+  "editor.fontLigatures": boolean;
+  "editor.cursorStyle": "line" | "block" | "underline" | "line-thin" | "block-outline" | "underline-thin";
+  /** Animated scrolling when the editor scrolls by itself (go to line, page keys, reveal). */
+  "editor.smoothScrolling": boolean;
   "files.autoSave": "off" | "afterDelay" | "onFocusChange";
   "files.autoSaveDelay": number;
   "files.trimTrailingWhitespace": boolean;
   "files.insertFinalNewline": boolean;
+  /** Hidden from the explorer, Quick Open and search: glob → true, or `{ when: "$(basename).ts" }`. */
+  "files.exclude": Record<string, boolean | { when: string }>;
+  /** Glob or file name → language id, before Lumen's and the extensions' own associations. */
+  "files.associations": Record<string, string>;
+  /** Left out of search and Quick Open, in addition to files.exclude. */
+  "search.exclude": Record<string, boolean | { when: string }>;
   "explorer.autoReveal": boolean;
   "breadcrumbs.enabled": boolean;
   "workbench.statusBar.visible": boolean;
@@ -102,10 +115,28 @@ export const DEFAULT_SETTINGS: Settings = {
   "git.autofetch": false,
   "editor.codeLens": true,
   "editor.linkedEditing": true,
+  "editor.rulers": [],
+  "editor.fontLigatures": false,
+  "editor.cursorStyle": "line",
+  "editor.smoothScrolling": false,
   "files.autoSave": "off",
   "files.autoSaveDelay": 1000,
   "files.trimTrailingWhitespace": false,
   "files.insertFinalNewline": false,
+  "files.exclude": {
+    "**/.git": true,
+    "**/.svn": true,
+    "**/.hg": true,
+    "**/CVS": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true,
+  },
+  "files.associations": {},
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/bower_components": true,
+    "**/*.code-search": true,
+  },
   "explorer.autoReveal": true,
   "breadcrumbs.enabled": true,
   "workbench.statusBar.visible": true,
@@ -138,6 +169,8 @@ type SchemaEntry = {
   options?: readonly string[];
   min?: number;
   max?: number;
+  /** Editor of an object or array value: glob patterns (true / `{ when }`), key → value pairs, or numbers. */
+  control?: "patterns" | "associations" | "numbers";
 };
 
 /** What the Settings editor shows, in order. */
@@ -179,6 +212,35 @@ export const SETTINGS_SCHEMA: SchemaEntry[] = [
     label: "Linked Editing",
     description: "Mirror edits between linked ranges, such as HTML/JSX open and close tags (languages.registerLinkedEditingRangeProvider).",
   },
+  {
+    key: "editor.rulers",
+    category: "Text Editor",
+    label: "Rulers",
+    description:
+      "Render vertical rulers after a certain number of monospace characters. Use multiple values for multiple rulers. No rulers are drawn if the list is empty.",
+    control: "numbers",
+    min: 1,
+    max: 1000,
+  },
+  {
+    key: "editor.fontLigatures",
+    category: "Text Editor",
+    label: "Font Ligatures",
+    description: "Enables font ligatures (the 'calt' and 'liga' font features) of fonts that have them, such as Cascadia Code or Fira Code.",
+  },
+  {
+    key: "editor.cursorStyle",
+    category: "Text Editor",
+    label: "Cursor Style",
+    description: "Controls the cursor style.",
+    options: ["line", "block", "underline", "line-thin", "block-outline", "underline-thin"],
+  },
+  {
+    key: "editor.smoothScrolling",
+    category: "Text Editor",
+    label: "Smooth Scrolling",
+    description: "Controls whether the editor will scroll using an animation (go to line, Page Up / Page Down, revealing a match).",
+  },
   { key: "editor.formatOnSave", category: "Text Editor", label: "Format On Save", description: "Format a file on save (TypeScript, JavaScript, JSON)." },
   {
     key: "editor.formatOnType",
@@ -207,6 +269,29 @@ export const SETTINGS_SCHEMA: SchemaEntry[] = [
     category: "Files",
     label: "Insert Final Newline",
     description: "Insert a final newline at the end of the file when saving it.",
+  },
+  {
+    key: "files.exclude",
+    category: "Files",
+    label: "Exclude",
+    description:
+      "Glob patterns of files and folders to hide from the explorer, Quick Open and search, relative to the workspace folder (for example **/.git). Removing a default pattern sets it to false.",
+    control: "patterns",
+  },
+  {
+    key: "files.associations",
+    category: "Files",
+    label: "Associations",
+    description:
+      "Associate files with languages (for example *.extension → html). A pattern with a / matches the whole path, others the file name. These take precedence over the default associations of the installed languages.",
+    control: "associations",
+  },
+  {
+    key: "search.exclude",
+    category: "Search",
+    label: "Exclude",
+    description: "Glob patterns of files and folders to leave out of search and Quick Open, in addition to those of Files: Exclude (files.exclude).",
+    control: "patterns",
   },
   { key: "explorer.autoReveal", category: "Workbench", label: "Explorer: Auto Reveal", description: "Reveal and select the active file in the explorer." },
   { key: "breadcrumbs.enabled", category: "Workbench", label: "Breadcrumbs", description: "Show breadcrumbs above the editor." },
@@ -336,17 +421,26 @@ let contributedDefaults: Record<string, unknown> = {};
 /** contributes.configurationDefaults for language scopes (`"[python]": {...}`), lower-cased language id → values. */
 let contributedLanguageDefaults: Record<string, Record<string, unknown>> = {};
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+
 function matchesType(key: SettingKey, value: unknown): boolean {
   const base = DEFAULT_SETTINGS[key];
-  return Array.isArray(base) ? Array.isArray(value) : typeof value === typeof base;
+  if (Array.isArray(base)) return Array.isArray(value);
+  if (isPlainObject(base)) return isPlainObject(value);
+  return typeof value === typeof base;
 }
 
-/** Applies a contribution default only when the key and its value type are settings Lumen knows. */
+/**
+ * Applies a value only when the key and its value type are settings Lumen knows. Object values
+ * (files.exclude, files.associations) add to the ones below them, like VS Code: the user turning
+ * the default .git pattern to false shows .git again while the other default patterns stay.
+ */
 function assignSetting(out: Settings, key: string, value: unknown): void {
   if (!(key in DEFAULT_SETTINGS)) return;
   const setting = key as SettingKey;
   if (!matchesType(setting, value)) return;
-  (out as Record<string, unknown>)[setting] = value;
+  const base = out[setting];
+  (out as Record<string, unknown>)[setting] = isPlainObject(base) && isPlainObject(value) ? { ...base, ...value } : value;
 }
 
 function load(): UserSettings {
@@ -399,8 +493,8 @@ export function getDefaultSettings(languageId?: string): Settings {
 /** User settings over the defaults (VS Code: default < extension defaults < user, language-specific last). */
 function resolveSettings(languageId?: string): Settings {
   const out = defaultSettings(languageId);
-  Object.assign(out, userSettings);
-  if (languageId) Object.assign(out, languageSettings[languageId.toLowerCase()] ?? {});
+  for (const [key, value] of Object.entries(userSettings)) assignSetting(out, key, value);
+  if (languageId) for (const [key, value] of Object.entries(languageSettings[languageId.toLowerCase()] ?? {})) assignSetting(out, key, value);
   return out;
 }
 
@@ -417,7 +511,8 @@ let current = resolveSettings();
 const listeners = new Set<() => void>();
 
 function notify(): void {
-  current = resolveSettings();
+  // Merged object values are new objects each time: unchanged ones keep their identity for listeners.
+  current = keepUnchanged(current as Record<string, unknown>, resolveSettings() as Record<string, unknown>) as Settings;
   for (const listener of listeners) listener();
 }
 
@@ -489,11 +584,17 @@ export function handleHostMessage(message: HostMessage | null | undefined): void
 
 export function updateSetting<K extends SettingKey>(key: K, value: Settings[K]): void {
   if (JSON.stringify(current[key]) === JSON.stringify(value)) return;
-  const defaults = defaultSettings();
-  if (JSON.stringify(value) === JSON.stringify(defaults[key])) delete userSettings[key];
-  else (userSettings as Record<string, unknown>)[key] = value;
+  const base = defaultSettings()[key];
+  // An object value keeps only what differs from the defaults it is merged with (a removed default pattern is `false`).
+  const stored = isPlainObject(base) && isPlainObject(value) ? changedEntries(base, value) : value;
+  if (JSON.stringify(stored) === JSON.stringify(base) || (isPlainObject(stored) && !Object.keys(stored).length)) delete userSettings[key];
+  else (userSettings as Record<string, unknown>)[key] = stored;
   persist(STORAGE_KEY, userSettings);
   notify();
+}
+
+function changedEntries(base: Record<string, unknown>, value: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(value).filter(([key, entry]) => JSON.stringify(entry) !== JSON.stringify(base[key])));
 }
 
 /** Sets a value in the `[language]` scope (undefined removes the override). */
