@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { terminalService } from "../lib/terminals";
 import { showContextMenu, type ContextMenuItem } from "../lib/context-menu";
 import { WithCodicons } from "./Codicon";
+import { TerminalFindWidget } from "./TerminalFind";
 import { contributedMenuItems, refArg, showContributedMenu } from "../features/menus-walkthroughs/menus";
 import type { TerminalInfo } from "../lib/terminals";
 import { t } from "../lib/i18n";
@@ -109,7 +110,10 @@ export function TerminalHost({ id, active, onFocus, editor }: { id: string; acti
               )
           : undefined
       }
-    />
+    >
+      {/* Next to the terminal's own element (which terminalService.attach puts in here). */}
+      <TerminalFindWidget id={id} />
+    </div>
   );
 }
 

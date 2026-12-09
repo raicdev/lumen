@@ -125,6 +125,80 @@
   background: var(--vscode-button-hoverBackground);
 }
 
+/* Find in the terminal (components/TerminalFind.tsx): floats at the top right, left of the scrollbar. */
+.terminal-find {
+  position: absolute;
+  top: 0;
+  right: 18px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 24px);
+  padding: 4px 4px 4px 6px;
+  background: var(--bg-elevated);
+  color: var(--vscode-editorWidget-foreground, var(--text));
+  border: 1px solid var(--vscode-editorWidget-border, var(--border));
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+  font-size: 12px;
+}
+
+.terminal-find-field {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  width: 240px;
+  flex-shrink: 1;
+  padding: 0 2px 0 0;
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 3px;
+}
+
+.terminal-find-field:focus-within {
+  border-color: var(--vscode-focusBorder);
+}
+
+.terminal-find.no-results .terminal-find-field {
+  border-color: var(--vscode-inputValidation-errorBorder, var(--danger));
+}
+
+.terminal-find-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vscode-input-foreground, var(--text));
+  user-select: text;
+}
+
+.terminal-find-count {
+  min-width: 68px;
+  padding: 0 4px;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+.terminal-find.no-results .terminal-find-count {
+  color: var(--vscode-errorForeground, var(--danger));
+}
+
+.terminal-find .icon-btn {
+  width: 22px;
+  height: 22px;
+}
+
+.terminal-find .icon-btn:disabled {
+  opacity: 0.4;
+  background: none;
+}
+
 .terminal-instance .xterm {
   height: 100%;
 }

@@ -175,6 +175,21 @@ export class NativeWebview {
   }
 
   /**
+   * WebView2 (Windows): zoom the page (1 = 100%), like the browser's zoom.
+   * Returns false where unsupported (other platforms).
+   */
+  setZoomFactor(factor: number): boolean {
+    const controller = this.#controller();
+    return controller ? webview2.setZoomFactor(controller, factor) : false;
+  }
+
+  /** WebView2 (Windows): whether the user can zoom the page by itself (Ctrl+wheel, Ctrl+plus / minus). */
+  setZoomControlEnabled(enabled: boolean): boolean {
+    const controller = this.#controller();
+    return controller ? webview2.setZoomControlEnabled(controller, enabled) : false;
+  }
+
+  /**
    * WebView2 (Windows): its processes, with the frames (name and URL) each
    * renderer shows; null where unsupported.
    */

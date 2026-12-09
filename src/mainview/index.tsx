@@ -4,6 +4,7 @@ import "./lib/rpc"; // initialize the Lumen Shell bridge
 import { startDisplayLanguage } from "./lib/i18n";
 import { reloadConfiguredColorTheme } from "./lib/theme";
 import { startUpdates } from "./lib/updates";
+import { startWindowZoom } from "./lib/window-zoom";
 import "./lib/ui-style"; // modern / legacy look (workbench.style)
 import "./lib/tooltip"; // the workbench's own tooltips in place of the browser's
 import "./lib/splash"; // the startup splash, hidden by App once the workspace is restored
@@ -13,6 +14,8 @@ startDisplayLanguage();
 // Lumen Dark is in place already; a configured theme from an extension follows once it is read.
 void reloadConfiguredColorTheme();
 startUpdates();
+// window.zoomLevel, before the window is shown.
+startWindowZoom();
 
 // The browser's own menu (Back, Refresh, Save as, Print...) never shows; text fields keep it for cut/copy/paste.
 window.addEventListener("contextmenu", (event) => {

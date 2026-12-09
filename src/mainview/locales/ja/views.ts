@@ -221,4 +221,12 @@ export const views: Record<string, string> = {
   "{0} New Notifications": "{0} 件の新しい通知",
   "Do Not Disturb": "応答不可モード",
   "Do Not Disturb: {0} New Notifications": "応答不可モード: {0} 件の新しい通知",
+  // Find in the terminal, terminal links, window zoom
+  "No results": "結果なし",
+  "{0} of {1}": "{1} 件中 {0} 件",
+  "Previous Match (Shift+Enter)": "前の一致項目 (Shift+Enter)",
+  "Next Match (Enter)": "次の一致項目 (Enter)",
+  "Close (Escape)": "閉じる (Escape)",
+  "Follow link (ctrl + click)": "リンクに移動 (ctrl + クリック)",
+  "Window Zoom: {0}% (click to reset)": "ウィンドウのズーム: {0}% (クリックしてリセット)",
 };

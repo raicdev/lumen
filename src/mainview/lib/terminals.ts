@@ -1,5 +1,7 @@
 import { Terminal, type IBuffer, type ILink } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
+import { WebLinksAddon } from "@xterm/addon-web-links";
 import { api } from "./rpc";
 import { onColorThemeChange, themeColor } from "./theme";
 import { ShellIntegrationParser, type ShellIntegrationEvent } from "../../shared/terminal-integration";
@@ -30,6 +32,12 @@ export type TerminalEvent =
   | { type: "closed"; id: string; code: number | null | undefined }
   | { type: "resized"; id: string; cols: number; rows: number }
   | { type: "shell"; id: string; event: ShellIntegrationEvent };
+
+/** Matches the find widget highlights at most (the result count shows "1000+" beyond). */
+export const TERMINAL_FIND_HIGHLIGHT_LIMIT = 1000;
+
+/** Looks at a key the terminal is about to handle; false: the terminal does not see it. */
+export type TerminalKeyFilter = (id: string, event: KeyboardEvent) => boolean;
 
 /** A link an extension's TerminalLinkProvider found in a line (offsets into the line's text). */
 export type TerminalLinkMatch = { linkId: string; startIndex: number; length: number; tooltip?: string };
@@ -63,6 +71,8 @@ type Instance = {
   el: HTMLDivElement;
   term: Terminal;
   fit: FitAddon;
+  /** Find in the terminal (lib/terminal-find.ts drives it). */
+  search: SearchAddon;
   /** Dimensions a Pseudoterminal asked for (onDidOverrideDimensions). */
   fixedSize: { cols: number; rows: number } | null;
   opened: boolean;
@@ -202,6 +212,8 @@ class TerminalService {
   private listeners = new Set<() => void>();
   private eventListeners = new Set<(event: TerminalEvent) => void>();
   private linkProvider: TerminalLinkProvider | null = null;
+  private keyFilters = new Set<TerminalKeyFilter>();
+  private lastFocusedId: string | null = null;
   private profileResolver: TerminalProfileResolver | null = null;
   private profileList: { id: string; name: string }[] = [];
   private snapshot: TerminalSnapshot = { instances: [], groups: [], activeGroup: 0, activeId: null };
@@ -446,7 +458,18 @@ class TerminalService {
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
-    term.attachCustomKeyEventHandler((event) => this.clipboardKey(id, event));
+    const search = new SearchAddon({ highlightLimit: TERMINAL_FIND_HIGHLIGHT_LIMIT });
+    term.loadAddon(search);
+    // URLs open in the browser on Ctrl+click (Cmd+click on macOS), as in VS Code.
+    term.loadAddon(
+      new WebLinksAddon(
+        (event, uri) => {
+          if (event.ctrlKey || event.metaKey) void api().request.openExternal({ url: uri });
+        },
+        { hover: (event) => showLinkTooltip(event, t("Follow link (ctrl + click)")), leave: hideLinkTooltip },
+      ),
+    );
+    term.attachCustomKeyEventHandler((event) => this.filterKey(id, event) && this.clipboardKey(id, event));
     const instance: Instance = {
       id,
       title: options.title ?? options.initialTitle ?? "terminal",
@@ -460,6 +483,7 @@ class TerminalService {
       el,
       term,
       fit,
+      search,
       fixedSize: null,
       opened: false,
       starting: null,
@@ -504,6 +528,7 @@ class TerminalService {
       },
     });
     el.addEventListener("focusin", () => {
+      this.lastFocusedId = id;
       if (instance.location === "panel") this.setActive(id);
     });
 
@@ -699,6 +724,39 @@ class TerminalService {
     const instance = id ? this.instances.get(id) : null;
     // The element may have just been attached: focus on the next frame.
     if (instance) requestAnimationFrame(() => instance.term.focus());
+  }
+
+  /** The terminal that has the keyboard focus, else the one that had it last (if still open), else the active panel terminal. */
+  focusedOrActive(): string | null {
+    const element = document.activeElement?.closest(".terminal-host")?.querySelector<HTMLElement>(".terminal-instance");
+    const focused = element?.dataset.terminalId;
+    if (focused && this.instances.has(focused)) return focused;
+    if (this.lastFocusedId && this.instances.has(this.lastFocusedId)) return this.lastFocusedId;
+    return this.activeId;
+  }
+
+  /* ── find ─────────────────────────────────────────────────────────────── */
+
+  /** The terminal's search addon (find widget). */
+  searchAddon(id: string): SearchAddon | null {
+    return this.instances.get(id)?.search ?? null;
+  }
+
+  /** The selected text when it is on one line (what the find widget starts with), else "". */
+  selectedLine(id: string): string {
+    const text = this.instances.get(id)?.term.getSelection() ?? "";
+    return /[\r\n]/.test(text) ? "" : text;
+  }
+
+  /** Keys a terminal is about to handle go through `filter` first (Escape closing the find widget). */
+  addKeyFilter(filter: TerminalKeyFilter): () => void {
+    this.keyFilters.add(filter);
+    return () => void this.keyFilters.delete(filter);
+  }
+
+  private filterKey(id: string, event: KeyboardEvent): boolean {
+    for (const filter of this.keyFilters) if (!filter(id, event)) return false;
+    return true;
   }
 
   /* ── clipboard ────────────────────────────────────────────────────────── */

@@ -280,6 +280,8 @@ export const COLOR_DEFAULTS: Record<string, [string, string]> = {
   "terminal.foreground": ["#d4d4d8", "#333333"],
   "terminalCursor.foreground": ["#e4e4e7", "#333333"],
   "terminal.selectionBackground": ["#5b8def4d", "#add6ff"],
+  "terminal.findMatchBackground": ["@editor.findMatchBackground", "@editor.findMatchBackground"],
+  "terminal.findMatchHighlightBackground": ["@editor.findMatchHighlightBackground", "@editor.findMatchHighlightBackground"],
   "terminal.ansiBlack": ["#000000", "#000000"],
   "terminal.ansiRed": ["#f14c4c", "#cd3131"],
   "terminal.ansiGreen": ["#89d185", "#00bc00"],

@@ -83,6 +83,7 @@ import {
   type Command,
 } from "./lib/commands";
 import { focusContext, keyFromEvent, loadKeybindingOverrides, OVERRIDES_KEY, saveKeybindingOverrides } from "./lib/keybindings";
+import { zoomIn, zoomOut, zoomReset } from "./lib/window-zoom";
 import { extractSymbols, flattenSymbols } from "./lib/symbols";
 import { applyTextEdits, saveParticipantEdits } from "./lib/text-edits";
 import { snippetToText } from "./lib/snippets";
@@ -3167,6 +3168,10 @@ export function App() {
         checked: () => getSettings()["workbench.style"] === "modern",
         run: () => updateSetting("workbench.style", getSettings()["workbench.style"] === "modern" ? "legacy" : "modern"),
       },
+      // Window zoom (window.zoomLevel)
+      { id: "workbench.action.zoomIn", title: "Zoom In", category: "View", run: zoomIn },
+      { id: "workbench.action.zoomOut", title: "Zoom Out", category: "View", run: zoomOut },
+      { id: "workbench.action.zoomReset", title: "Reset Zoom", category: "View", run: zoomReset },
       {
         id: "editor.action.toggleMinimap",
         title: "Toggle Minimap",

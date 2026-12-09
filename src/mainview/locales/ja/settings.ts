@@ -135,6 +135,9 @@ export const settings: Record<string, string> = {
   "Display Language": "表示言語",
   "The language of Lumen and of extensions that are translated. auto: the language of the system. Takes effect after the window reloads. Also: Configure Display Language.":
     "Lumen と、翻訳されている拡張機能の言語。auto: システムの言語。ウィンドウの再読み込み後に適用されます。表示言語を構成する からも変更できます。",
+  "Zoom Level": "ズーム レベル",
+  "Adjust the zoom level of all windows. Each increment above 0 (e.g. 1) or below (e.g. -1) represents zooming 20% larger or smaller. You can also enter decimals to adjust the zoom level with a finer granularity.":
+    "すべてのウィンドウのズーム レベルを調整します。0 より上 (例: 1) または下 (例: -1) の増分はそれぞれ、20% 大きいまたは小さいズームを表します。小数点以下を入力して、より細かい粒度でズーム レベルを調整することもできます。",
   "Auto (System Language)": "自動 (システムの言語)",
   "Reload the window to change the display language.": "表示言語を変更するには、ウィンドウを再読み込みしてください。",
   Reload: "再読み込み",

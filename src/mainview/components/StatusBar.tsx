@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Braces, CircleX, CloudUpload, GitBranch, LoaderCircle, RefreshCw, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, Braces, CircleX, CloudUpload, GitBranch, LoaderCircle, RefreshCw, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react";
 import type { CursorInfo } from "../lib/editor";
 import type { HostStatusBarItem } from "../../shared/extensions";
 import { WithCodicons } from "./Codicon";
@@ -8,6 +8,21 @@ import { useExtensions } from "../lib/extensions";
 import { contributedMenuItems } from "../features/menus-walkthroughs/menus";
 import { t } from "../lib/i18n";
 import { NotificationsBell } from "./NotificationCenter";
+import { useSettings } from "../lib/settings";
+import { zoomReset } from "../lib/window-zoom";
+import { clampZoomLevel, zoomPercent } from "../../shared/window-zoom";
+
+/** The window zoom (window.zoomLevel) while it is not 100%; a click resets it. */
+function WindowZoomStatus() {
+  const level = clampZoomLevel(useSettings()["window.zoomLevel"]);
+  if (level === 0) return null;
+  const Icon = level > 0 ? ZoomIn : ZoomOut;
+  return (
+    <button type="button" className="status-btn" title={t("Window Zoom: {0}% (click to reset)", zoomPercent(level))} onClick={zoomReset}>
+      <Icon size={13} /> {zoomPercent(level)}%
+    </button>
+  );
+}
 
 /**
  * The remote indicator (VS Code's "><" button at the far left): shown while
@@ -201,6 +216,7 @@ export function StatusBar(props: Props) {
             {t("Auto Save")}
           </span>
         )}
+        <WindowZoomStatus />
         <button
           type="button"
           className={`status-btn${props.terminalActive ? " active" : ""}`}
