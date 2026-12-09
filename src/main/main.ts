@@ -610,7 +610,8 @@ function windowRpc(w: AppWindow) {
         },
 
         terminalCreate: async ({ cwd, cols, rows, profile }) => {
-          const dir = cwd || w.root || process.cwd();
+          // Without a folder: the home folder (Lumen's own working folder may be its install folder or System32).
+          const dir = cwd || w.root || homedir();
           return await w.terminals.create(dir, { cols, rows }, profile);
         },
 

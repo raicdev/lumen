@@ -146,7 +146,8 @@ export class TerminalManager {
     if (!this.ptySpawn) throw new Error("PTY module failed to load");
 
     const id = `term-${++this.seq}-${Date.now().toString(36)}`;
-    const workdir = cwd && cwd.length ? cwd : process.cwd() || homedir();
+    // Without a folder: the home folder, as in VS Code (Lumen's own working folder may be its install folder or System32).
+    const workdir = cwd && cwd.length ? cwd : homedir();
     const cols = size?.cols && size.cols > 0 ? size.cols : 80;
     const rows = size?.rows && size.rows > 0 ? size.rows : 24;
     const profiles = terminalProfiles();

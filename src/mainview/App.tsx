@@ -1347,9 +1347,10 @@ export function App() {
         updateGrid(() => ({ type: "leaf", groupId: FIRST_GROUP }));
         activeGroupIdRef.current = FIRST_GROUP;
         setActiveGroupIdState(FIRST_GROUP);
-        // Terminals belong to the project: the previous project's go away.
-        terminalService.disposeAll();
       }
+      // Terminals belong to the folder: the previous project's go away, and so do ones started
+      // before any folder was open (VS Code reloads the window). Their editor tabs close with them.
+      if (lowerKey(previousRoot ?? "") !== lowerKey(path)) terminalService.disposeAll();
       // Read the saved arrangement before anything can overwrite it.
       const stored = await api()
         .request.workspaceStateGet({ root: path })
@@ -1452,12 +1453,24 @@ export function App() {
   }, [openWorkspace]);
 
   const closeFolder = useCallback(async () => {
-    if (!(await closeTabs(allTabPaths()))) return;
+    // The folder's arrangement is already saved: keep it for the next time it opens, not the torn-down state.
+    restoringSession.current = true;
+    if (!(await closeTabs(allTabPaths()))) {
+      restoringSession.current = false;
+      return;
+    }
+    // The folder's terminals close with it; a new one starts in the home folder.
+    terminalService.disposeAll();
+    terminalService.setDefaultCwd(null);
     workspaceRootRef.current = null;
     setWorkspaceRoot(null);
+    restoringSession.current = false;
     setGit(null);
     localStorage.removeItem("lumen.lastWorkspace");
     await api().request.setWorkspace({ path: null });
+    // A terminal panel left open gets a fresh terminal (the effect that keeps it from being empty), once the
+    // main process no longer has the folder, so it starts in the home folder.
+    setTerminalSyncTick((n) => n + 1);
   }, [closeTabs]);
 
   /* ── language features ────────────────────────────────────────────────── */
