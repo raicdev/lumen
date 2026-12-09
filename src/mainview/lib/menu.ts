@@ -114,6 +114,7 @@ export const APP_MENU: MenuGroup[] = [
         sep,
         cmd("editor.action.toggleMinimap", "Minimap"),
         cmd("breadcrumbs.toggle", "Breadcrumbs"),
+        cmd("editor.action.toggleStickyScroll", "Sticky Scroll"),
         cmd("editor.action.toggleRenderWhitespace", "Render Whitespace"),
         sep,
         cmd("workbench.action.zoomIn", "Zoom In"),

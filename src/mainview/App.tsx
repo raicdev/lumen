@@ -3180,6 +3180,13 @@ export function App() {
         run: toggleSetting("editor.minimap.enabled"),
       },
       {
+        id: "editor.action.toggleStickyScroll",
+        title: "Toggle Sticky Scroll",
+        category: "View",
+        checked: () => getSettings()["editor.stickyScroll.enabled"],
+        run: () => updateSetting("editor.stickyScroll.enabled", !getSettings()["editor.stickyScroll.enabled"]),
+      },
+      {
         id: "breadcrumbs.toggle",
         title: "Toggle Breadcrumbs",
         category: "View",
