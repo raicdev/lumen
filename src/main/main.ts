@@ -48,7 +48,7 @@ import { BackupStore } from "./backups.ts";
 import { handleLocalHistoryRequest, LocalHistoryStore } from "./local-history.ts";
 import { WindowSessionStore, type WindowEntry } from "./window-sessions.ts";
 
-const APP_VERSION = "0.3.0";
+const APP_VERSION = "0.4.0-beta.1";
 const APP_NAME = "Lumen";
 const APP_IDENTIFIER = "dev.lumen.editor";
 

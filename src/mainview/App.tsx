@@ -3399,7 +3399,7 @@ export function App() {
         run: async () => {
           const info = await api()
             .request.getAppInfo({})
-            .catch(() => ({ name: "Lumen", version: "0.3.0", platform: navigator.platform }));
+            .catch(() => ({ name: "Lumen", version: "0.4.0-beta.1", platform: navigator.platform }));
           await showAbout(info);
         },
       },

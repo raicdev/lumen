@@ -8,7 +8,7 @@ export default {
   app: {
     name: "Lumen",
     identifier: "dev.lumen.editor",
-    version: "0.3.0",
+    version: "0.4.0-beta.1",
   },
   main: "src/main/index.ts",
   view: {
