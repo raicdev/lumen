@@ -33,6 +33,7 @@ import { themingContribsView } from "./theming-contribs";
 import { issueReporterView } from "./issue-reporter";
 import { portsView } from "./ports";
 import { timelineView } from "./timeline";
+import { localHistoryView } from "./local-history";
 import { menusWalkthroughsView } from "./menus-walkthroughs";
 import { mergeConflictsView } from "./merge-conflicts";
 
@@ -62,6 +63,7 @@ export const viewFeatures: readonly ViewFeature[] = [
   issueReporterView,
   portsView,
   timelineView,
+  localHistoryView,
   menusWalkthroughsView,
   mergeConflictsView,
 ];
@@ -81,6 +83,8 @@ export type FeatureBridge = {
   showPanelTab: (tab: string) => void;
   /** Show the dirty dot on a feature editor tab (by tab path). */
   markTabDirty: (tabPath: string, dirty: boolean) => void;
+  revertDocument?: (path: string) => Promise<void>;
+  activeFile?: () => string | null;
 };
 
 let bridge: FeatureBridge | null = null;
@@ -147,7 +151,9 @@ export function featureApi(area: string): ViewFeatureApi {
       if (!bridge?.runCommand(id, args)) extensionService.executeCommand(id, args);
     },
     openFile: async (path, options = {}) => (bridge ? await bridge.openFile(path, options) : false),
-    openDiff: async (original, modified, options = {}) => (bridge ? await bridge.openDiff(original, modified, options) : false),
+    openDiff: async (original, modified, options = {}) => (bridge?.openDiff ? await bridge.openDiff(original, modified, options) : false),
+    revertFile: async (path) => await bridge?.revertDocument?.(path),
+    activeFile: () => bridge?.activeFile?.() ?? null,
     showQuickPick: async (items, options = {}) => {
       if (!bridge) return null;
       return await bridge.showQuickPick({

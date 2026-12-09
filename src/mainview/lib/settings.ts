@@ -52,6 +52,16 @@ export type Settings = {
   "files.associations": Record<string, string>;
   /** Left out of search and Quick Open, in addition to files.exclude. */
   "search.exclude": Record<string, boolean | { when: string }>;
+  /** Keep a copy of a file each time it is saved (Timeline: Local History). */
+  "workbench.localHistory.enabled": boolean;
+  /** Entries kept per file; the oldest go first. */
+  "workbench.localHistory.maxFileEntries": number;
+  /** Files larger than this (KB) are not recorded. */
+  "workbench.localHistory.maxFileSize": number;
+  /** Seconds within which a save replaces the last entry instead of adding one. */
+  "workbench.localHistory.mergeWindow": number;
+  /** Glob patterns of files that are not recorded, separated by commas or new lines. */
+  "workbench.localHistory.exclude": string;
   "explorer.autoReveal": boolean;
   "breadcrumbs.enabled": boolean;
   "workbench.statusBar.visible": boolean;
@@ -137,6 +147,11 @@ export const DEFAULT_SETTINGS: Settings = {
     "**/bower_components": true,
     "**/*.code-search": true,
   },
+  "workbench.localHistory.enabled": true,
+  "workbench.localHistory.maxFileEntries": 50,
+  "workbench.localHistory.maxFileSize": 256,
+  "workbench.localHistory.mergeWindow": 10,
+  "workbench.localHistory.exclude": "",
   "explorer.autoReveal": true,
   "breadcrumbs.enabled": true,
   "workbench.statusBar.visible": true,
@@ -292,6 +307,42 @@ export const SETTINGS_SCHEMA: SchemaEntry[] = [
     label: "Exclude",
     description: "Glob patterns of files and folders to leave out of search and Quick Open, in addition to those of Files: Exclude (files.exclude).",
     control: "patterns",
+  },
+  {
+    key: "workbench.localHistory.enabled",
+    category: "Workbench",
+    label: "Local History: Enabled",
+    description: "Keep a copy of a file each time it is saved, to compare or restore it later from the Timeline.",
+  },
+  {
+    key: "workbench.localHistory.maxFileEntries",
+    category: "Workbench",
+    label: "Local History: Max File Entries",
+    description: "The number of local history entries kept per file. The oldest entries are removed first.",
+    min: 1,
+    max: 10000,
+  },
+  {
+    key: "workbench.localHistory.maxFileSize",
+    category: "Workbench",
+    label: "Local History: Max File Size",
+    description: "Files larger than this size (in KB) are not added to the local history.",
+    min: 1,
+    max: 100000,
+  },
+  {
+    key: "workbench.localHistory.mergeWindow",
+    category: "Workbench",
+    label: "Local History: Merge Window",
+    description: "A save within this many seconds of the last entry from the same source replaces that entry instead of adding one.",
+    min: 1,
+    max: 3600,
+  },
+  {
+    key: "workbench.localHistory.exclude",
+    category: "Workbench",
+    label: "Local History: Exclude",
+    description: "Glob patterns of files to leave out of the local history, separated by commas (for example **/node_modules/**, *.log).",
   },
   { key: "explorer.autoReveal", category: "Workbench", label: "Explorer: Auto Reveal", description: "Reveal and select the active file in the explorer." },
   { key: "breadcrumbs.enabled", category: "Workbench", label: "Breadcrumbs", description: "Show breadcrumbs above the editor." },
