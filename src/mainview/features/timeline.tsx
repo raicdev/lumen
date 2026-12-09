@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Filter, RefreshCw } from "lucide-react";
 import type { TimelineHostMessage, TimelineItemWire, TimelinePage, TimelineSourceWire, TimelineViewMessage } from "../../shared/timeline";
 import { WithCodicons } from "../components/Codicon";
+import { showContextMenu, type ContextMenuItem } from "../lib/context-menu";
 import { basename } from "../lib/paths";
 import { MenuActions } from "./menus-walkthroughs/MenuActions";
 import { refArg, showContributedMenu, uriArg } from "./menus-walkthroughs/menus";
@@ -34,6 +35,37 @@ const store = createStore<TimelineState>({ path: null, sources: {}, hidden: load
 let featureApi: ViewFeatureApi | null = null;
 let loadToken = 0;
 
+/** A timeline source of the window itself (Local History): its items come without the extension host. */
+export type WindowTimelineSource = {
+  id: string;
+  label: string;
+  /** Whether it has a timeline for `path` now (e.g. its setting is on). */
+  available(path: string): boolean;
+  provide(path: string): Promise<TimelineItemWire[]>;
+  /** The item was clicked. */
+  open?(item: TimelineItemWire, path: string): void;
+  /** The item's context menu. */
+  menu?(item: TimelineItemWire, path: string): ContextMenuItem[];
+};
+
+const windowSources = new Map<string, WindowTimelineSource>();
+
+export function registerTimelineSource(source: WindowTimelineSource): () => void {
+  windowSources.set(source.id, source);
+  return () => windowSources.delete(source.id);
+}
+
+/** A window source's items changed for `path` (null: any file): reload them if the Timeline shows that file. */
+export function refreshTimelineSource(id: string, path: string | null): void {
+  const shown = store.get().path;
+  if (path === null || path.toLowerCase() === shown?.toLowerCase()) void load(shown, { only: id });
+}
+
+function windowSourcesFor(path: string | null): TimelineSourceWire[] {
+  if (!path) return [];
+  return [...windowSources.values()].filter((source) => source.available(path)).map((source) => ({ id: source.id, label: source.label }));
+}
+
 /** (Re)load the timeline of `path` (null: the workspace timeline) from all sources (or only `only`); `more` appends the next page. */
 async function load(path: string | null, options: { only?: string; more?: boolean; trigger?: number } = {}): Promise<void> {
   const api = featureApi;
@@ -45,6 +77,7 @@ async function load(path: string | null, options: { only?: string; more?: boolea
   } catch {
     sources = [];
   }
+  sources = [...sources.filter((source) => !windowSources.has(source.id)), ...windowSourcesFor(path)];
   if (token !== loadToken) return;
   store.set((state) => {
     const next: Record<string, SourceState> = state.path === path ? { ...state.sources } : {};
@@ -60,8 +93,11 @@ async function load(path: string | null, options: { only?: string; more?: boolea
         const current = store.get().sources[source.id];
         const cursor = options.more ? current?.cursor : undefined;
         let page: TimelinePage;
+        const own = windowSources.get(source.id);
         try {
-          page = await api.requestHost<TimelinePage>("provide", [path, source.id, cursor, options.trigger ?? TRIGGER_AUTOMATIC]);
+          page = own
+            ? { items: path ? await own.provide(path) : [] }
+            : await api.requestHost<TimelinePage>("provide", [path, source.id, cursor, options.trigger ?? TRIGGER_AUTOMATIC]);
         } catch {
           page = { items: [] };
         }
@@ -100,12 +136,24 @@ function TimelineRow({ item, path }: { item: TimelineItemWire; path: string | nu
   const lookup = itemLookup(item);
   // VS Code's arguments: the TimelineItem, the file and the source.
   const args = [refArg("timeline", { item: item.handle }), path ? uriArg(path) : undefined, item.source];
+  // Items of the window's own sources (Local History) have their own actions instead of the extensions' menus.
+  const own = windowSources.get(item.source);
   return (
     <div
       className={`timeline-row${item.hasCommand ? " clickable" : ""}`}
       title={item.tooltip ?? item.label}
-      onClick={() => item.hasCommand && featureApi?.sendToHost({ kind: "run", handle: item.handle } satisfies TimelineViewMessage)}
-      onContextMenu={(e) => showContributedMenu(e, "timeline/item/context", lookup, args)}
+      onClick={() => {
+        if (own) {
+          if (path) own.open?.(item, path);
+        } else if (item.hasCommand) featureApi?.sendToHost({ kind: "run", handle: item.handle } satisfies TimelineViewMessage);
+      }}
+      onContextMenu={(e) => {
+        if (!own) return showContributedMenu(e, "timeline/item/context", lookup, args);
+        e.preventDefault();
+        e.stopPropagation();
+        const items = path ? (own.menu?.(item, path) ?? []) : [];
+        if (items.length) void showContextMenu(e.clientX, e.clientY, items);
+      }}
     >
       <span className="timeline-icon">
         {item.icon && "codicon" in item.icon ? (
@@ -116,7 +164,7 @@ function TimelineRow({ item, path }: { item: TimelineItemWire; path: string | nu
       </span>
       <span className="timeline-label">{item.label}</span>
       {item.description && <span className="timeline-description">{item.description}</span>}
-      <MenuActions menuId="timeline/item/context" lookup={lookup} args={args} inline={["inline"]} overflow={false} className="timeline-inline" />
+      {!own && <MenuActions menuId="timeline/item/context" lookup={lookup} args={args} inline={["inline"]} overflow={false} className="timeline-inline" />}
       <span className="timeline-time">{relativeTime(item.timestamp)}</span>
     </div>
   );

@@ -31,6 +31,7 @@ import type { ChangeSet } from "@codemirror/state";
 import { api, setCloseCheckHandler } from "./lib/rpc";
 import { diffTabPath, isDiffTab, parseDiffTab } from "./lib/diff-tab";
 import { gitUri, parseGitUri } from "./lib/git-uri";
+import { readLocalHistoryDocument, recordLocalHistory } from "./lib/local-history";
 import { blameText, blameTooltip, relativeTime } from "./lib/git-blame";
 import { isSmart, isTsFamily, isUntitled, isVirtualDocument, lspStatusLabel, type CursorInfo, type EditorController, type Location } from "./lib/editor";
 import { isWebviewTab, useWebviews, webviewIdOf, webviewService, webviewTabPath, type SavedWebview } from "./lib/webviews";
@@ -209,6 +210,8 @@ async function readDocument(path: string, encoding?: string): Promise<ReadDocume
     ]);
     return { content: content ?? "", language, readOnly: true };
   }
+  const historyEntry = await readLocalHistoryDocument(path, async (file) => (await api().request.detectLanguage({ path: file })).language);
+  if (historyEntry) return historyEntry;
   if (!isVirtualDocument(path)) return await api().request.readFile({ path, encoding });
   try {
     return await extensionService.call("readVirtualFile", path);
@@ -1039,6 +1042,8 @@ export function App() {
       refreshTabDirty(target);
       syncDirtyState();
       extensionService.documentSaved(target);
+      // Local History: a copy of the saved file, in the background (never fails the save).
+      recordLocalHistory(target);
       return true;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- renameEverywhere is a plain function that works through refs; listing it would rebuild this on every render
@@ -3745,6 +3750,14 @@ export function App() {
       showSideView: (view) => act.current.showView(view as SideView),
       showPanelTab: (tab) => act.current.showPanel(tab as PanelTab),
       markTabDirty: (tabPath, dirty) => mapAllTabs((tab) => (tab.path === tabPath && !!tab.dirty !== dirty ? { ...tab, dirty } : tab)),
+      openDiff: (original, modified, options) => act.current.openDiff(resolveDoc(original), resolveDoc(modified), options),
+      revertDocument: async (path) => {
+        if (docs.current.has(resolveDoc(path))) await act.current.revertDocument(resolveDoc(path));
+      },
+      activeFile: () => {
+        const path = activePathRef.current;
+        return path ? (parseFeatureEditorTab(path)?.path ?? parseDiffTab(path)?.modified ?? (isSpecialTab(path) ? null : path)) : null;
+      },
     });
     initFeatures();
     const unsubscribe = extensionService.onReveal(() => act.current.showPanel("output"));

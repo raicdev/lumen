@@ -9,6 +9,7 @@ import type {
   ViewToHost,
 } from "./extensions.ts";
 import type { ColorThemeData, ExtensionColorTheme } from "./color-theme.ts";
+import type { LocalHistoryRequest, LocalHistoryResponse } from "./local-history.ts";
 
 export type FileEntry = {
   name: string;
@@ -687,6 +688,11 @@ export type LumenRPC = {
       backupList: {
         params: Record<string, never>;
         response: { backups: DocumentBackup[] };
+      };
+      /** Local History: record, list, read, restore, rename and delete entries (src/main/local-history.ts). */
+      localHistory: {
+        params: LocalHistoryRequest;
+        response: LocalHistoryResponse;
       };
       /** The view's display language (sent at startup): extension manifests and l10n bundles are read in it. */
       setDisplayLanguage: {

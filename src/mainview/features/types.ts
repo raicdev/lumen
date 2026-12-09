@@ -29,6 +29,12 @@ export type ViewFeatureApi = {
   executeCommand(id: string, ...args: unknown[]): void;
   /** Open a file in the editor (the file's editor opener, a custom editor or the text editor). */
   openFile(path: string, options?: { line?: number; character?: number; preview?: boolean; focus?: boolean; beside?: boolean }): Promise<boolean>;
+  /** Open a side-by-side diff of two documents (files, or documents such as `lumen-history:` ones). */
+  openDiff(original: string, modified: string, options?: { title?: string; preview?: boolean }): Promise<boolean>;
+  /** Reload a file's open editors from disk, discarding their unsaved changes (Revert File). */
+  revertFile(path: string): Promise<void>;
+  /** The file of the active editor (null for terminals, webviews, …). */
+  activeFile(): string | null;
   /** Quick pick; the indexes of the picked items (`null` when cancelled). */
   showQuickPick(
     items: FeaturePickItem[],

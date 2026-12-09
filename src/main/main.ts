@@ -44,6 +44,7 @@ import type { ExtensionDescription } from "../shared/extensions.ts";
 import type { MarketplaceExtension } from "../shared/extensions.ts";
 import { showFatalError } from "./crash-log.ts";
 import { BackupStore } from "./backups.ts";
+import { handleLocalHistoryRequest, LocalHistoryStore } from "./local-history.ts";
 import { WindowSessionStore, type WindowEntry } from "./window-sessions.ts";
 
 const APP_VERSION = "0.3.0";
@@ -150,6 +151,7 @@ async function restartExtensionHosts(): Promise<void> {
 /** Per-project layout (editors, panels, terminals) — see workspace-state.ts. */
 const workspaceState = new WorkspaceStateStore(APP_NAME);
 const backups = new BackupStore(userDataDir(APP_NAME));
+const localHistory = new LocalHistoryStore(userDataDir(APP_NAME));
 const windowSessions = new WindowSessionStore(userDataDir(APP_NAME), app.packaged ? "windows.json" : "windows.dev.json");
 
 /* ── updates ──────────────────────────────────────────────────────────── */
@@ -403,7 +405,10 @@ function windowRpc(w: AppWindow) {
 
         renamePath: ({ oldPath, newPath }) => {
           w.lsp.notifyIfRunning("close", oldPath);
-          return renamePath(oldPath, newPath);
+          const result = renamePath(oldPath, newPath);
+          // The files' local history follows them, in the background.
+          if (result.success) void localHistory.move(oldPath, newPath).catch((error: unknown) => console.warn("[local-history] cannot move", oldPath, error));
+          return result;
         },
 
         listWorkspaceFiles: async ({ root }) => ({
@@ -790,6 +795,8 @@ function windowRpc(w: AppWindow) {
           }
         },
         backupList: () => ({ backups: backups.list(w.id, w.legacyBackups) }),
+
+        localHistory: (request) => handleLocalHistoryRequest(localHistory, request),
 
         setDisplayLanguage: ({ language }) => {
           setDisplayLanguage(language);
