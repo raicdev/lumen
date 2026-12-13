@@ -10,7 +10,7 @@ import { WorkspaceFolders } from "../../src/main/exthost/features/workspace-misc
 import { isPortable, readValidation, workspaceMiscFeature } from "../../src/main/exthost/features/workspace-misc.ts";
 import { decodeValidation, encodeValidation } from "../../src/shared/workspace-misc.ts";
 import type { HostToView } from "../../src/shared/extensions.ts";
-import { forwardToRunningInstance, instanceSocketPath, serveInstance } from "../../src/main/single-instance.ts";
+import { forwardToRunningInstance, instanceSocketPath, launchFolders, serveInstance } from "../../src/main/single-instance.ts";
 
 /** node --test test/features/workspace-misc.test.ts */
 
@@ -234,18 +234,32 @@ test("the API: types, saveAs, decode/encode, updateWorkspaceFolders, URI handler
   assert.ok(workspaceMiscFeature.commands?.includes("lumen.handleUri"));
 });
 
+test("the folders of a launch are its arguments that are folders", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lumen-launch-"));
+  writeFileSync(join(dir, "file.txt"), "x");
+  assert.deepEqual(launchFolders([dir, "--flag", "lumen://pub.ext/a", join(dir, "file.txt"), join(dir, "missing"), ".", dir], dir), [dir]);
+  assert.deepEqual(launchFolders([]), []);
+});
+
 test("a launch with lumen:// URIs hands them to the running instance", async () => {
   const path = instanceSocketPath(`dev.lumen.test-${process.pid}`, "tester");
   assert.equal(await forwardToRunningInstance(path, ["lumen://pub.ext/a"]), false);
   const received: string[][] = [];
-  const server = await serveInstance(path, (uris) => received.push(uris));
+  const receivedFolders: string[][] = [];
+  const server = await serveInstance(path, (uris, folders) => {
+    received.push(uris);
+    receivedFolders.push(folders);
+  });
   assert.ok(server);
   try {
     assert.equal(await forwardToRunningInstance(path, ["lumen://pub.ext/a?x=1", "https://not-ours"]), true);
     // A plain launch is handed over too (the running window comes to the front).
     assert.equal(await forwardToRunningInstance(path, []), true);
+    // So is a folder to open (`Lumen <folder>`).
+    assert.equal(await forwardToRunningInstance(path, [], [ROOT]), true);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.deepEqual(received, [["lumen://pub.ext/a?x=1"], []]);
+    assert.deepEqual(received, [["lumen://pub.ext/a?x=1"], [], []]);
+    assert.deepEqual(receivedFolders, [[], [], [ROOT]]);
   } finally {
     server!.close();
   }

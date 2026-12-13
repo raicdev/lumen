@@ -34,7 +34,7 @@ import { contributedThemes, loadColorTheme } from "./themes.ts";
 import { TerminalManager, terminalProfiles } from "./terminal.ts";
 import { killProcess, listProcesses } from "./process-explorer.ts";
 import { findVsCodeInstalls } from "./vscode-import.ts";
-import { forwardToRunningInstance, instanceSocketPath, serveInstance } from "./single-instance.ts";
+import { forwardToRunningInstance, instanceSocketPath, launchFolders, serveInstance } from "./single-instance.ts";
 import { UpdateService } from "./updates.ts";
 import { CompatCache, ExtensionManager, analyzeVsix, compareVersions, setDisplayLanguage, userDataDir } from "./extensions/manager.ts";
 import { ExtensionHostClient, openExternal } from "./extensions/host-client.ts";
@@ -48,7 +48,7 @@ import { BackupStore } from "./backups.ts";
 import { handleLocalHistoryRequest, LocalHistoryStore } from "./local-history.ts";
 import { WindowSessionStore, type WindowEntry } from "./window-sessions.ts";
 
-const APP_VERSION = "0.4.0-beta.1";
+const APP_VERSION = "0.4.0-beta.2";
 const APP_NAME = "Lumen";
 const APP_IDENTIFIER = "dev.lumen.editor";
 
@@ -60,6 +60,8 @@ const compatCache = new CompatCache();
 
 /** lumen:// URIs this process was started with (the OS protocol handler passes them as arguments); the first window takes them. */
 const launchUris = process.argv.filter((arg) => arg.startsWith("lumen://"));
+/** Folders this process was started with (`Lumen <folder>`); each gets a window. */
+const launchedFolders = launchFolders(process.argv.slice(2));
 
 /** Webview pages of every window's extensions (one origin per extension, so their storage is shared). */
 const webviewServer = new WebviewResourceServer();
@@ -338,6 +340,16 @@ function openWindow(options: { id?: string; workspace: string | null; restoreLas
   const appWindow = new AppWindow({ ...options, position: windows.size });
   saveWindowSession();
   return appWindow;
+}
+
+/** Bring the window of each folder to the front, opening one for a folder that has none; the last one. */
+function openFolders(folders: string[]): AppWindow | undefined {
+  let last: AppWindow | undefined;
+  for (const folder of folders) {
+    last = windowOf(folder) ?? openWindow({ workspace: folder });
+    last.window.focus();
+  }
+  return last;
 }
 
 /** Close every window (each asks about its unsaved changes); false when one of them stayed open. */
@@ -870,8 +882,10 @@ function restoreWindows() {
 app.on("ready", () => {
   try {
     const opened = restoreWindows();
+    // Folders from the command line open beside the restored windows (or come to the front, when restored).
+    const launched = openFolders(launchedFolders);
     // lumen:// URIs from the command line go to the window in front (the last one opened).
-    opened.at(-1)?.handleLaunchUris(launchUris.splice(0));
+    (launched ?? opened.at(-1))?.handleLaunchUris(launchUris.splice(0));
   } catch (error) {
     // webview_create fails without the WebView2 runtime: say so instead of exiting silently.
     showFatalError(
@@ -909,25 +923,27 @@ app.onShutdown(async () => await Promise.all([...windows.values(), ...extensionH
 process.on("exit", () => workspaceState.flush());
 
 /**
- * A launch while Lumen runs hands its lumen:// URIs (if any) to the running Lumen and exits;
- * like VS Code, a plain launch opens a new window there, and URIs go to the window used last.
+ * A launch while Lumen runs hands its lumen:// URIs and folders (if any) to the running Lumen and exits;
+ * like VS Code, a plain launch opens a new window there, a folder opens in its window (a new one
+ * unless it is open), and URIs go to the window used last.
  * Otherwise this instance starts and receives later launches.
- * Development runs (pnpm dev) only forward URIs, so they can run beside an installed Lumen.
+ * Development runs (pnpm dev) only forward URIs and folders, so they can run beside an installed Lumen.
  */
 async function start(): Promise<void> {
   const socket = instanceSocketPath(APP_IDENTIFIER);
-  const forward = launchUris.length > 0 || !process.env.LUMEN_DEV;
-  if (forward && (await forwardToRunningInstance(socket, launchUris))) {
+  const forward = launchUris.length > 0 || launchedFolders.length > 0 || !process.env.LUMEN_DEV;
+  if (forward && (await forwardToRunningInstance(socket, launchUris, launchedFolders))) {
     process.exit(0);
   }
   // A socket file nobody listens on is left over from a crash.
   if (process.platform !== "win32" && existsSync(socket) && !(await forwardToRunningInstance(socket, []))) rmSync(socket, { force: true });
-  void serveInstance(socket, (uris) => {
+  void serveInstance(socket, (uris, folders) => {
+    const launched = openFolders(launchFolders(folders));
     if (!uris.length) {
-      openWindow({ workspace: null });
+      if (!launched) openWindow({ workspace: null });
       return;
     }
-    const target = lastFocused ?? openWindow({ workspace: null });
+    const target = launched ?? lastFocused ?? openWindow({ workspace: null });
     target.handleLaunchUris(uris);
     target.window.focus();
   });
